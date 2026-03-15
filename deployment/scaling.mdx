@@ -1,0 +1,329 @@
+---
+title: "Scaling and production hardening"
+description: "Run multiple API and worker replicas, tune Celery concurrency, select the right vector store, and harden your Dify deployment for production."
+---
+
+## Horizontal scaling
+
+Dify's `api` and `worker` services are stateless — all state lives in PostgreSQL, Redis, and object storage. You can run multiple replicas of each service.
+
+### Multiple API replicas
+
+In Docker Compose, use the `--scale` flag:
+
+```bash
+docker compose up -d --scale api=3
+```
+
+For Kubernetes deployments, set `replicaCount` in your Helm values or adjust the `Deployment` manifest directly.
+
+<Note>
+  All API replicas must share the same PostgreSQL instance, Redis instance, and file storage backend. Local filesystem storage (`OPENDAL_SCHEME=fs`) does not work across multiple replicas — use S3, Azure Blob, or another shared backend.
+</Note>
+
+### Multiple worker replicas
+
+The `worker` service runs the Celery task queue. Scale it independently from the API:
+
+```bash
+docker compose up -d --scale worker=4
+```
+
+Adjust concurrency per worker process using environment variables in `.env`:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CELERY_WORKER_AMOUNT` | _(CPU count)_ | Number of Celery worker processes per container. |
+| `CELERY_AUTO_SCALE` | `false` | Dynamically adjust worker count based on queue depth. |
+| `CELERY_MAX_WORKERS` | _(empty)_ | Upper bound when autoscaling is enabled. |
+| `CELERY_MIN_WORKERS` | _(empty)_ | Lower bound when autoscaling is enabled. |
+
+`worker_beat` should always run as a **single replica**. Running multiple beat schedulers against the same broker causes duplicate task dispatches.
+
+## Worker configuration
+
+### Celery concurrency
+
+The default Celery worker class is `gevent`, which allows a single process to handle many concurrent I/O-bound tasks. Increase `CELERY_WORKER_AMOUNT` to add more worker processes on machines with multiple cores.
+
+```bash
+# In .env
+CELERY_WORKER_AMOUNT=4
+```
+
+For CPU-intensive workloads (e.g., heavy document parsing), switching to the `prefork` worker class may improve throughput:
+
+```bash
+CELERY_WORKER_CLASS=prefork
+```
+
+<Warning>
+  Changing `CELERY_WORKER_CLASS` requires additional configuration. See the comments in `.env.example` — disabling monkey patching for `psycopg2` and gRPC may be necessary.
+</Warning>
+
+### Graph engine workers
+
+The graph execution engine has its own internal worker pool:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GRAPH_ENGINE_MIN_WORKERS` | `1` | Minimum number of graph engine workers per instance. |
+| `GRAPH_ENGINE_MAX_WORKERS` | `10` | Maximum number of graph engine workers per instance. |
+| `GRAPH_ENGINE_SCALE_UP_THRESHOLD` | `3` | Queue depth that triggers worker scale-up. |
+| `GRAPH_ENGINE_SCALE_DOWN_IDLE_TIME` | `5.0` | Seconds of idle time before scaling down. |
+
+## Database connection pooling
+
+SQLAlchemy manages a connection pool between the API/worker processes and PostgreSQL. Tune these settings based on your `POSTGRES_MAX_CONNECTIONS` and the number of API/worker replicas:
+
+| Variable | Default | Guidance |
+|----------|---------|----------|
+| `SQLALCHEMY_POOL_SIZE` | `30` | Connections held per process. Keep `(replicas × pool_size) + max_overflow ≤ POSTGRES_MAX_CONNECTIONS`. |
+| `SQLALCHEMY_MAX_OVERFLOW` | `10` | Temporary connections allowed above the pool size. |
+| `SQLALCHEMY_POOL_RECYCLE` | `3600` | Recycle connections older than this many seconds to avoid stale connections. |
+| `SQLALCHEMY_POOL_PRE_PING` | `false` | Test connection liveness on checkout. Enable if you see `connection closed` errors. |
+| `POSTGRES_MAX_CONNECTIONS` | `100` | PostgreSQL server-side connection limit. Increase for large deployments. |
+| `POSTGRES_SHARED_BUFFERS` | `128MB` | Increase to ~25% of available RAM for better query performance. |
+
+Example: with 3 API replicas and 2 worker replicas (5 processes), the default pool of 30 per process creates up to `5 × (30 + 10) = 200` connections. Set `POSTGRES_MAX_CONNECTIONS` to at least `250` with some headroom.
+
+## Redis for caching and task queuing
+
+Redis serves two roles:
+
+1. **Cache and pub/sub** — database 0 (`REDIS_DB=0`). Used for session caching, SSE streaming to clients.
+2. **Celery broker** — database 1 (configured in `CELERY_BROKER_URL`). Task queue for workers.
+
+For large deployments, separate these onto different Redis instances or use Redis Cluster.
+
+### Redis Sentinel (high availability)
+
+```bash
+REDIS_USE_SENTINEL=true
+REDIS_SENTINELS=sentinel1:26379,sentinel2:26379,sentinel3:26379
+REDIS_SENTINEL_SERVICE_NAME=mymaster
+REDIS_SENTINEL_PASSWORD=<sentinel-password>
+
+CELERY_USE_SENTINEL=true
+CELERY_SENTINEL_MASTER_NAME=mymaster
+CELERY_SENTINEL_PASSWORD=<sentinel-password>
+```
+
+### Redis Cluster (large-scale)
+
+```bash
+REDIS_USE_CLUSTERS=true
+REDIS_CLUSTERS=node1:6379,node2:6379,node3:6379
+REDIS_CLUSTERS_PASSWORD=<cluster-password>
+
+# Use sharded pub/sub with Redis Cluster
+PUBSUB_REDIS_CHANNEL_TYPE=sharded
+PUBSUB_REDIS_USE_CLUSTERS=true
+```
+
+## File storage for multi-node setups
+
+Local filesystem storage (`OPENDAL_SCHEME=fs`) only works when all API and worker containers share the same filesystem. For any multi-node deployment, configure a shared object storage backend.
+
+### Amazon S3
+
+```bash
+STORAGE_TYPE=opendal
+OPENDAL_SCHEME=s3
+S3_BUCKET_NAME=my-dify-bucket
+S3_REGION=us-east-1
+S3_ACCESS_KEY=<access-key>
+S3_SECRET_KEY=<secret-key>
+```
+
+To use IAM roles on EC2 or EKS instead of access keys:
+
+```bash
+S3_USE_AWS_MANAGED_IAM=true
+```
+
+### Google Cloud Storage
+
+```bash
+STORAGE_TYPE=google-storage
+GOOGLE_STORAGE_BUCKET_NAME=my-dify-bucket
+GOOGLE_STORAGE_SERVICE_ACCOUNT_JSON_BASE64=<base64-encoded-service-account-json>
+```
+
+### Azure Blob Storage
+
+```bash
+STORAGE_TYPE=azure-blob
+AZURE_BLOB_ACCOUNT_NAME=mystorageaccount
+AZURE_BLOB_ACCOUNT_KEY=<account-key>
+AZURE_BLOB_CONTAINER_NAME=dify
+AZURE_BLOB_ACCOUNT_URL=https://mystorageaccount.blob.core.windows.net
+```
+
+## Vector store selection for production
+
+The default Docker Compose deployment uses Weaviate. For production, choose based on your requirements:
+
+<AccordionGroup>
+  <Accordion title="pgvector — simple, integrated with PostgreSQL">
+    **Best for**: Small to medium deployments where you want minimal infrastructure. Runs inside an existing PostgreSQL instance.
+
+    ```bash
+    VECTOR_STORE=pgvector
+    PGVECTOR_HOST=pgvector
+    PGVECTOR_PORT=5432
+    PGVECTOR_USER=postgres
+    PGVECTOR_PASSWORD=<password>
+    PGVECTOR_DATABASE=dify
+    PGVECTOR_MAX_CONNECTION=5
+    ```
+
+    Activate the `pgvector` Docker Compose profile: `COMPOSE_PROFILES=pgvector,postgresql`
+  </Accordion>
+  <Accordion title="Weaviate — default, full-featured">
+    **Best for**: General-purpose deployments. Supports hybrid search, multi-tenancy, and a variety of tokenizers.
+
+    ```bash
+    VECTOR_STORE=weaviate
+    WEAVIATE_ENDPOINT=http://weaviate:8080
+    WEAVIATE_API_KEY=<api-key>
+    ```
+  </Accordion>
+  <Accordion title="Qdrant — high performance, production-ready">
+    **Best for**: High-throughput production deployments requiring fast ANN search and replication.
+
+    ```bash
+    VECTOR_STORE=qdrant
+    QDRANT_URL=http://qdrant:6333
+    QDRANT_API_KEY=<api-key>
+    QDRANT_REPLICATION_FACTOR=2
+    ```
+
+    Activate with: `COMPOSE_PROFILES=qdrant,postgresql`
+  </Accordion>
+  <Accordion title="Milvus — large-scale, distributed">
+    **Best for**: Very large knowledge bases (billions of vectors) requiring distributed storage.
+
+    ```bash
+    VECTOR_STORE=milvus
+    MILVUS_URI=http://milvus-standalone:19530
+    MILVUS_TOKEN=<token>
+    ```
+
+    Activate with: `COMPOSE_PROFILES=milvus,postgresql`
+  </Accordion>
+</AccordionGroup>
+
+## Nginx for load balancing
+
+When running multiple API replicas, place a load balancer in front. In Docker Compose, Nginx is already configured as a reverse proxy. For multi-host deployments, replace Nginx with an external load balancer (HAProxy, AWS ALB, GCP Cloud Load Balancing, etc.).
+
+Key Nginx variables to tune for production:
+
+| Variable | Recommended | Reason |
+|----------|-------------|--------|
+| `NGINX_WORKER_PROCESSES` | `auto` | Uses all available CPU cores. |
+| `NGINX_CLIENT_MAX_BODY_SIZE` | `100M` or higher | Supports large file uploads. |
+| `NGINX_PROXY_READ_TIMEOUT` | `3600s` | Prevents SSE streaming connections from timing out. |
+| `NGINX_PROXY_SEND_TIMEOUT` | `3600s` | Prevents long-running API responses from being cut off. |
+| `NGINX_KEEPALIVE_TIMEOUT` | `65` | Standard keepalive. Increase for high-traffic APIs. |
+
+## Memory and CPU recommendations
+
+| Service | Min RAM | Recommended RAM | CPU notes |
+|---------|---------|-----------------|-----------|
+| `api` | 512 MB | 1–2 GB | Scales with concurrent requests; increase `SERVER_WORKER_AMOUNT` with more cores. |
+| `worker` | 512 MB | 1–2 GB per replica | Dataset indexing and workflows are CPU- and memory-intensive. |
+| `web` | 256 MB | 512 MB | Next.js server-side rendering is relatively lightweight. |
+| `db_postgres` | 1 GB | 4+ GB | Increase `POSTGRES_SHARED_BUFFERS` to ~25% of RAM. |
+| `redis` | 256 MB | 512 MB–1 GB | Depends on message volume and cache size. |
+| `sandbox` | 256 MB | 512 MB | Scales with concurrent code execution requests. |
+| `weaviate` | 2 GB | 4+ GB | Memory usage grows with the size of your knowledge base. |
+
+## Production security checklist
+
+<AccordionGroup>
+  <Accordion title="Change default credentials">
+    Replace all placeholder credentials before exposing the instance to any network:
+
+    ```bash
+    # Generate a strong secret key
+    openssl rand -base64 42
+
+    # In .env:
+    SECRET_KEY=<generated-value>
+    DB_PASSWORD=<strong-password>
+    REDIS_PASSWORD=<strong-password>
+    SANDBOX_API_KEY=<strong-random-key>
+    CODE_EXECUTION_API_KEY=<same-value-as-sandbox-api-key>
+    PLUGIN_DAEMON_KEY=<strong-random-key>
+    ```
+  </Accordion>
+  <Accordion title="Enable HTTPS">
+    Set `NGINX_HTTPS_ENABLED=true` and place your certificate and private key in `docker/nginx/ssl/`:
+
+    ```bash
+    NGINX_HTTPS_ENABLED=true
+    NGINX_SSL_CERT_FILENAME=dify.crt
+    NGINX_SSL_CERT_KEY_FILENAME=dify.key
+    NGINX_SSL_PROTOCOLS=TLSv1.2 TLSv1.3
+    ```
+
+    Or use the bundled Certbot integration for automatic Let's Encrypt certificates:
+
+    ```bash
+    NGINX_ENABLE_CERTBOT_CHALLENGE=true
+    CERTBOT_EMAIL=your_email@example.com
+    CERTBOT_DOMAIN=dify.example.com
+    docker compose --profile certbot up -d
+    ```
+  </Accordion>
+  <Accordion title="Configure CORS">
+    Restrict allowed origins when the frontend and API are on known domains:
+
+    ```bash
+    WEB_API_CORS_ALLOW_ORIGINS=https://app.example.com
+    CONSOLE_CORS_ALLOW_ORIGINS=https://console.example.com
+    ```
+
+    The default `*` is acceptable for local development but should not be used in production.
+  </Accordion>
+  <Accordion title="Restrict sandbox network access">
+    By default, the sandbox can make outbound network requests. Disable this if your workflows do not require it:
+
+    ```bash
+    SANDBOX_ENABLE_NETWORK=false
+    ```
+
+    When network access is enabled, all sandbox and API outbound requests are routed through the SSRF proxy (`ssrf_proxy` service), which blocks requests to private IP ranges and internal metadata endpoints.
+  </Accordion>
+  <Accordion title="Limit file uploads">
+    Reduce the risk of storage abuse by setting conservative upload limits:
+
+    ```bash
+    UPLOAD_FILE_SIZE_LIMIT=15
+    UPLOAD_FILE_BATCH_LIMIT=5
+    UPLOAD_FILE_EXTENSION_BLACKLIST=exe,bat,cmd,com,scr,vbs,ps1,msi,dll
+    ```
+  </Accordion>
+  <Accordion title="Disable debug and development endpoints">
+    Ensure these are disabled in production:
+
+    ```bash
+    DEBUG=false
+    FLASK_DEBUG=false
+    SWAGGER_UI_ENABLED=false
+    ENABLE_REQUEST_LOGGING=false
+    ```
+  </Accordion>
+  <Accordion title="Set production URL variables">
+    Specify all public URLs explicitly to prevent open redirect or CORS bypass issues:
+
+    ```bash
+    CONSOLE_API_URL=https://api.example.com
+    CONSOLE_WEB_URL=https://console.example.com
+    SERVICE_API_URL=https://api.example.com
+    FILES_URL=https://files.example.com
+    ```
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,138 @@
+---
+title: "List workflow logs"
+description: "Retrieve paginated execution logs for a workflow application"
+---
+
+## Endpoint
+
+`GET /v1/workflows/logs`
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="page" type="integer">
+  Page number. Min `1`, max `99999`. Defaults to `1`.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Number of logs per page. Min `1`, max `100`. Defaults to `20`.
+</ParamField>
+
+<ParamField query="status" type="string">
+  Filter by execution status. One of `"succeeded"`, `"failed"`, or `"stopped"`.
+</ParamField>
+
+<ParamField query="keyword" type="string">
+  Filter by a keyword matched against log content.
+</ParamField>
+
+<ParamField query="created_at__before" type="string">
+  ISO 8601 datetime. Return only logs created before this time.
+</ParamField>
+
+<ParamField query="created_at__after" type="string">
+  ISO 8601 datetime. Return only logs created after this time.
+</ParamField>
+
+<ParamField query="created_by_end_user_session_id" type="string">
+  Filter by the end user session ID that triggered the run.
+</ParamField>
+
+<ParamField query="created_by_account" type="string">
+  Filter by the account that triggered the run.
+</ParamField>
+
+## Response
+
+<ResponseField name="page" type="integer">
+  Current page number.
+</ResponseField>
+
+<ResponseField name="limit" type="integer">
+  Number of items per page.
+</ResponseField>
+
+<ResponseField name="total" type="integer">
+  Total number of log entries matching the filter.
+</ResponseField>
+
+<ResponseField name="has_more" type="boolean">
+  Whether there are more pages.
+</ResponseField>
+
+<ResponseField name="data" type="array">
+  List of workflow run log objects.
+
+  <Expandable title="log object">
+    <ResponseField name="id" type="string">
+      Workflow run UUID.
+    </ResponseField>
+    <ResponseField name="workflow_id" type="string">
+      ID of the executed workflow.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      `"succeeded"`, `"failed"`, or `"stopped"`.
+    </ResponseField>
+    <ResponseField name="inputs" type="object">
+      Input values for the run.
+    </ResponseField>
+    <ResponseField name="outputs" type="object">
+      Output values produced by the run.
+    </ResponseField>
+    <ResponseField name="error" type="string">
+      Error message (present when `status` is `"failed"`).
+    </ResponseField>
+    <ResponseField name="elapsed_time" type="number">
+      Execution time in seconds.
+    </ResponseField>
+    <ResponseField name="total_tokens" type="integer">
+      Tokens consumed.
+    </ResponseField>
+    <ResponseField name="total_steps" type="integer">
+      Number of steps executed.
+    </ResponseField>
+    <ResponseField name="created_at" type="integer">
+      Unix timestamp when the run started.
+    </ResponseField>
+    <ResponseField name="finished_at" type="integer">
+      Unix timestamp when the run finished.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl 'https://api.dify.ai/v1/workflows/logs?page=1&limit=20&status=succeeded' \
+  -H 'Authorization: Bearer {api-key}'
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.dify.ai/v1/workflows/logs",
+    headers={"Authorization": "Bearer {api-key}"},
+    params={
+        "page": 1,
+        "limit": 20,
+        "status": "succeeded"
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

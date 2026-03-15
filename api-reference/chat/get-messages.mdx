@@ -1,0 +1,108 @@
+---
+title: "Get messages"
+description: "Retrieve the message history for a conversation in a chat application"
+---
+
+## Endpoint
+
+`GET /v1/messages`
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="conversation_id" type="string" required>
+  UUID of the conversation to retrieve messages from.
+</ParamField>
+
+<ParamField query="user" type="string" required>
+  The end user identifier.
+</ParamField>
+
+<ParamField query="first_id" type="string">
+  UUID of the earliest message already held by the client. Used for reverse pagination — pass this to fetch messages older than the one you already have. Omit to start from the most recent messages.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Number of messages to return. Min `1`, max `100`. Defaults to `20`.
+</ParamField>
+
+## Response
+
+<ResponseField name="data" type="array">
+  List of message objects, ordered from oldest to newest.
+
+  <Expandable title="message object">
+    <ResponseField name="id" type="string">
+      Message UUID.
+    </ResponseField>
+    <ResponseField name="conversation_id" type="string">
+      UUID of the conversation this message belongs to.
+    </ResponseField>
+    <ResponseField name="inputs" type="object">
+      Input variable values active at the time of this message.
+    </ResponseField>
+    <ResponseField name="query" type="string">
+      The user's message text.
+    </ResponseField>
+    <ResponseField name="answer" type="string">
+      The AI-generated response text.
+    </ResponseField>
+    <ResponseField name="message_files" type="array">
+      Files attached to or generated during this message exchange.
+    </ResponseField>
+    <ResponseField name="feedback" type="object">
+      User feedback for this message, if provided. Contains `rating` (`"like"` or `"dislike"`) and optional `content`.
+    </ResponseField>
+    <ResponseField name="retriever_resources" type="array">
+      RAG context chunks used to generate the answer.
+    </ResponseField>
+    <ResponseField name="created_at" type="integer">
+      Unix timestamp when the message was created.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="has_more" type="boolean">
+  Whether there are older messages beyond this page.
+</ResponseField>
+
+<ResponseField name="limit" type="integer">
+  The `limit` value that was applied.
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl 'https://api.dify.ai/v1/messages?conversation_id=abc-123&user=user-123&limit=20' \
+  -H 'Authorization: Bearer {api-key}'
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.dify.ai/v1/messages",
+    headers={"Authorization": "Bearer {api-key}"},
+    params={
+        "conversation_id": "abc-123",
+        "user": "user-123",
+        "limit": 20
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

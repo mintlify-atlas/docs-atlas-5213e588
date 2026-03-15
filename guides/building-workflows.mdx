@@ -1,0 +1,176 @@
+---
+title: 'Building workflows'
+description: 'Learn how to build multi-step automated pipelines using the Dify visual workflow canvas.'
+---
+
+Workflows in Dify let you chain nodes—LLMs, code executors, HTTP requests, knowledge retrievals, and more—into a directed acyclic graph. Each run processes a defined set of inputs and produces structured outputs.
+
+## Overview of the workflow canvas
+
+The canvas is a drag-and-drop editor where each node represents a discrete processing step. Nodes are connected by edges that define the execution order. The canvas toolbar lets you:
+
+- Add nodes from the node panel on the left
+- Zoom, pan, and fit the graph to the viewport
+- Run the workflow in debug mode directly from the canvas
+- Publish the workflow to make it accessible via API
+
+## Creating a new workflow app
+
+<Steps>
+  <Step title="Open the studio">
+    In the Dify sidebar, click **Studio**, then click **Create app**.
+  </Step>
+  <Step title="Select Workflow">
+    Choose **Workflow** as the app type. Give the app a name and optional description, then click **Create**.
+  </Step>
+  <Step title="Enter the canvas">
+    The workflow canvas opens with a **Start** node already placed. This node defines the input variables for the entire workflow.
+  </Step>
+</Steps>
+
+## Adding and connecting nodes
+
+The simplest runnable workflow follows the pattern **Start → LLM → End**.
+
+<Steps>
+  <Step title="Configure the Start node">
+    Click the **Start** node. In the right panel, add input variables that callers will supply when triggering the workflow. Each variable has a name, type (`string`, `number`, `select`, `file`, etc.), and an optional label.
+  </Step>
+  <Step title="Add an LLM node">
+    Click the **+** button on the Start node's output port, or drag an **LLM** node from the node panel onto the canvas. Connect the Start node's output edge to the LLM node's input port.
+  </Step>
+  <Step title="Add an End node">
+    Add an **End** node from the panel and connect the LLM node's output to it. The End node defines the output variables that the workflow returns to the caller.
+  </Step>
+</Steps>
+
+<Tip>
+  You can branch the graph by connecting one node's output to multiple downstream nodes. All branches run in parallel unless a condition node is used to route execution.
+</Tip>
+
+## Configuring the LLM node
+
+Click the LLM node to open its configuration panel.
+
+| Field | Description |
+|---|---|
+| **Model** | Select the provider and model (e.g., `openai/gpt-4o`). |
+| **Context** | Optionally attach a knowledge base retrieval result. |
+| **System prompt** | Static instructions that always precede user content. |
+| **User prompt template** | A Jinja-style template that can reference upstream variables. |
+| **Parameters** | Temperature, max tokens, top-p, and other model-specific settings. |
+
+## Using variables to pass data between nodes
+
+Every node exposes its output fields as variables that downstream nodes can reference. Reference syntax is `{{node_id.output_field}}`.
+
+For example, if the Start node has a variable named `topic`, reference it in the LLM prompt as:
+
+```text
+Write a short article about {{#start.topic#}}.
+```
+
+The variable panel inside each node's configuration shows all available upstream variables and their types.
+
+<Note>
+  Variables are typed. Connecting an incompatible type (e.g., a file reference to a field that expects a string) will produce a validation warning in the canvas.
+</Note>
+
+## Testing the workflow in the canvas
+
+Click **Run** in the top-right corner of the canvas to open the debug panel. Supply test values for each Start node input variable, then click **Run** to execute the workflow.
+
+The canvas highlights each node as it runs and shows:
+
+- Execution status (succeeded, failed, stopped)
+- Input and output values for each node
+- Token usage and latency per node
+- Error messages if a node fails
+
+## Publishing and accessing via API
+
+When the workflow is ready, click **Publish** to create a versioned snapshot. Published workflows are accessible via the Service API.
+
+### API request payload
+
+The `WorkflowRunPayload` structure accepted by `POST /workflows/run` is defined as:
+
+```python
+class WorkflowRunPayload(BaseModel):
+    inputs: dict[str, Any]
+    files: list[dict[str, Any]] | None = None
+    response_mode: Literal["blocking", "streaming"] | None = None
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `inputs` | `object` | Key-value pairs matching the Start node's input variable names. |
+| `files` | `array` | Optional list of file objects to pass into the workflow. |
+| `response_mode` | `string` | `blocking` waits for the full result; `streaming` returns server-sent events. |
+
+<CodeGroup>
+
+```bash Blocking run
+curl -X POST https://api.dify.ai/v1/workflows/run \
+  -H "Authorization: Bearer {api_key}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {"topic": "quantum computing"},
+    "response_mode": "blocking",
+    "user": "user-123"
+  }'
+```
+
+```bash Streaming run
+curl -X POST https://api.dify.ai/v1/workflows/run \
+  -H "Authorization: Bearer {api_key}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {"topic": "quantum computing"},
+    "response_mode": "streaming",
+    "user": "user-123"
+  }'
+```
+
+</CodeGroup>
+
+### Workflow run response fields
+
+A completed run returns the following fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | `string` | Unique run identifier. |
+| `workflow_id` | `string` | ID of the published workflow. |
+| `status` | `string` | `succeeded`, `failed`, or `stopped`. |
+| `inputs` | `object` | The inputs supplied for this run. |
+| `outputs` | `object` | The variables defined in the End node. |
+| `total_steps` | `integer` | Number of nodes executed. |
+| `total_tokens` | `integer` | Total tokens consumed across all LLM nodes. |
+| `elapsed_time` | `float` | Wall-clock duration in seconds. |
+| `created_at` | `integer` | Unix timestamp when the run started. |
+| `finished_at` | `integer` | Unix timestamp when the run completed, or `null` if in progress. |
+
+### Retrieving run details
+
+```bash
+curl https://api.dify.ai/v1/workflows/run/{workflow_run_id} \
+  -H "Authorization: Bearer {api_key}"
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Prompt IDE" icon="terminal" href="/guides/prompt-ide">
+    Craft and test prompts before embedding them in a workflow node.
+  </Card>
+  <Card title="Knowledge base" icon="database" href="/guides/knowledge-base">
+    Attach a knowledge base to an LLM or retrieval node.
+  </Card>
+  <Card title="LLMOps monitoring" icon="chart-line" href="/guides/llmops-monitoring">
+    Monitor workflow run logs, token usage, and latency.
+  </Card>
+  <Card title="Agent setup" icon="robot" href="/guides/agent-setup">
+    Use agents for dynamic, multi-step tool use instead of static graphs.
+  </Card>
+</CardGroup>

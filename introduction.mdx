@@ -1,0 +1,83 @@
+---
+title: "Introduction"
+description: "Dify is an open-source LLM application development platform for building and deploying production AI applications."
+---
+
+Dify is an open-source LLM app development platform. Its intuitive interface combines AI workflow orchestration, RAG pipelines, agent capabilities, model management, and LLMOps observability — letting you go from prototype to production quickly.
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Visual workflow builder" icon="diagram-project" href="/concepts/workflow">
+    Build and test powerful AI workflows on a visual canvas with branches, loops, and parallel execution.
+  </Card>
+  <Card title="Comprehensive model support" icon="microchip" href="/concepts/model-providers">
+    Seamless integration with hundreds of LLMs from OpenAI, Anthropic, Mistral, Llama3, and any OpenAI API-compatible endpoint.
+  </Card>
+  <Card title="Prompt IDE" icon="terminal" href="/guides/prompt-ide">
+    Craft and compare prompts across models. Add features like text-to-speech to chat-based apps.
+  </Card>
+  <Card title="RAG pipeline" icon="database" href="/concepts/rag-pipeline">
+    Ingest documents (PDFs, PPTs, and more), embed and index them, and retrieve with hybrid search and reranking.
+  </Card>
+  <Card title="Agent capabilities" icon="robot" href="/concepts/agents">
+    Define agents with LLM Function Calling or ReAct reasoning, backed by 50+ built-in tools including Google Search, DALL·E, Stable Diffusion, and WolframAlpha.
+  </Card>
+  <Card title="LLMOps" icon="chart-line" href="/guides/llmops-monitoring">
+    Monitor logs and performance over time. Improve prompts, datasets, and models based on production data and annotations.
+  </Card>
+  <Card title="Plugin system" icon="puzzle-piece" href="/concepts/plugins">
+    Extend Dify with custom tools, model providers, and agent behaviors through a plugin architecture backed by a marketplace.
+  </Card>
+  <Card title="Backend-as-a-Service" icon="webhook" href="/api-reference/introduction">
+    Every Dify capability is exposed via a REST API, so you can integrate Dify into your own applications and business logic.
+  </Card>
+</CardGroup>
+
+## Architecture
+
+Dify is deployed as a multi-container application:
+
+| Component | Technology | Role |
+|-----------|-----------|------|
+| `api` | Python / Flask | Backend API server and business logic |
+| `worker` | Python / Celery | Background task processing (datasets, workflows, mail) |
+| `worker_beat` | Python / Celery Beat | Periodic task scheduling |
+| `web` | Next.js (TypeScript) | Frontend console and app UI |
+| `db_postgres` | PostgreSQL 15 | Primary relational data store |
+| `redis` | Redis 6 | Cache and Celery broker |
+| `sandbox` | dify-sandbox | Secure code execution runtime |
+| `nginx` | Nginx | Reverse proxy and SSL termination |
+
+The backend follows Domain-Driven Design with a layered architecture: controllers → services → core domain. Async work runs through Celery with Redis as the broker.
+
+## How to use Dify
+
+<CardGroup cols={3}>
+  <Card title="Dify Cloud" icon="cloud" href="/getting-started/cloud">
+    Zero-setup SaaS with a free sandbox plan. Start building immediately at cloud.dify.ai.
+  </Card>
+  <Card title="Self-hosting" icon="server" href="/getting-started/self-hosting">
+    Run the full stack on your own infrastructure with Docker Compose in minutes.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Follow a step-by-step guide to build and call your first Dify app.
+  </Card>
+</CardGroup>
+
+## Community and support
+
+<CardGroup cols={2}>
+  <Card title="GitHub Discussions" icon="github" href="https://github.com/langgenius/dify/discussions">
+    Ask questions and share feedback with the community.
+  </Card>
+  <Card title="Discord" icon="discord" href="https://discord.gg/FngNHpbcY7">
+    Chat with the Dify team and thousands of builders in real time.
+  </Card>
+  <Card title="GitHub Issues" icon="circle-exclamation" href="https://github.com/langgenius/dify/issues">
+    Report bugs and propose features.
+  </Card>
+  <Card title="X (Twitter)" icon="x-twitter" href="https://twitter.com/dify_ai">
+    Follow for announcements and community highlights.
+  </Card>
+</CardGroup>

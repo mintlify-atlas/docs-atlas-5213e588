@@ -1,0 +1,90 @@
+---
+title: "Dify Cloud"
+description: "Use Dify instantly with no infrastructure setup. Sign up at cloud.dify.ai and start building."
+---
+
+Dify Cloud is the hosted version of Dify. It provides all the capabilities of the self-hosted Community Edition and requires no server setup or maintenance.
+
+## Sign up
+
+<Steps>
+  <Step title="Create an account">
+    Go to [cloud.dify.ai](https://cloud.dify.ai) and sign up with your email address or a supported OAuth provider.
+  </Step>
+  <Step title="Create or join a workspace">
+    After signing in, you are prompted to create a new workspace or accept an invitation to an existing one. A workspace is an isolated environment for your apps, knowledge bases, and team members.
+  </Step>
+  <Step title="Start building">
+    Click **Create app** on the workspace home screen to build your first application. Continue with the [Quickstart](/quickstart) guide.
+  </Step>
+</Steps>
+
+## Sandbox plan
+
+The sandbox plan is free and lets you explore the full Dify feature set:
+
+- 200 free GPT-4 calls included
+- Access to the visual workflow builder, RAG pipeline, agent capabilities, and Prompt IDE
+- Plugin marketplace
+- API access for all apps you create
+- One workspace
+
+<Note>
+  The sandbox plan is intended for evaluation and prototyping. For production workloads or team use, consider upgrading to a paid plan.
+</Note>
+
+## Workspaces
+
+A workspace contains all your apps, knowledge bases, model provider credentials, and team members. Key workspace concepts:
+
+- **Apps** — Chatbots, completion apps, agents, and workflows you build and publish.
+- **Knowledge** — Document collections used as retrieval sources in RAG pipelines.
+- **Model providers** — API keys for LLMs and embedding models (e.g., OpenAI, Anthropic). Credentials are stored per workspace.
+- **Plugins** — Installed tools and integrations available to all apps in the workspace.
+
+## Team collaboration
+
+You can invite teammates to your workspace:
+
+1. Go to **Settings → Members**.
+2. Click **Invite member** and enter the email address.
+3. Choose a role: **Admin** or **Normal**. Admins can manage model providers, billing, and member settings.
+4. The invited user receives an email with a link that is valid for 72 hours.
+
+<Tip>
+  Members share access to all apps and knowledge bases in the workspace. Use separate workspaces to isolate projects or teams.
+</Tip>
+
+## Upgrading plans
+
+To see available plans and their limits:
+
+1. Go to **Settings → Billing** in your workspace.
+2. Review the plan options and click **Upgrade**.
+
+For enterprise needs — such as SSO, audit logs, dedicated infrastructure, or custom SLAs — contact [business@dify.ai](mailto:business@dify.ai).
+
+<Info>
+  Startups and small businesses on AWS can also use [Dify Premium on AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-t22mebxzwjhu6) to deploy into their own VPC with one click.
+</Info>
+
+## Data privacy
+
+With Dify Cloud:
+
+- Your model provider API keys are stored encrypted in Dify's hosted infrastructure.
+- App inputs, outputs, and conversation history are stored to support features like logging, annotation, and LLMOps monitoring.
+- Dify does not use your data to train models.
+
+If your organization requires full data control — for example due to compliance requirements — consider [self-hosting Dify](/getting-started/self-hosting) on your own infrastructure.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build and call your first app step by step.
+  </Card>
+  <Card title="Self-hosting" icon="server" href="/getting-started/self-hosting">
+    Deploy Dify on your own infrastructure with Docker Compose.
+  </Card>
+</CardGroup>

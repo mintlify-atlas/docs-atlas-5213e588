@@ -1,0 +1,98 @@
+---
+title: "List conversations"
+description: "Retrieve the list of conversations for an end user in a chat application"
+---
+
+## Endpoint
+
+`GET /v1/conversations`
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="user" type="string" required>
+  The end user identifier. Returns only conversations belonging to this user.
+</ParamField>
+
+<ParamField query="last_id" type="string">
+  UUID of the last conversation from the previous page. Omit to retrieve the first page.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Number of conversations to return. Min `1`, max `100`. Defaults to `20`.
+</ParamField>
+
+<ParamField query="sort_by" type="string">
+  Sort order. One of `created_at`, `-created_at`, `updated_at`, `-updated_at`. Defaults to `-updated_at` (most recently updated first).
+</ParamField>
+
+## Response
+
+<ResponseField name="data" type="array">
+  List of conversation objects.
+
+  <Expandable title="conversation object">
+    <ResponseField name="id" type="string">
+      Conversation UUID.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Conversation title (auto-generated or set manually).
+    </ResponseField>
+    <ResponseField name="inputs" type="object">
+      Input variable values that were set when the conversation was created.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Conversation status. Either `"normal"` or `"completed"`.
+    </ResponseField>
+    <ResponseField name="introduction" type="string">
+      App opening message, if configured.
+    </ResponseField>
+    <ResponseField name="created_at" type="integer">
+      Unix timestamp of creation.
+    </ResponseField>
+    <ResponseField name="updated_at" type="integer">
+      Unix timestamp of the last update.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="has_more" type="boolean">
+  Whether there are more conversations beyond this page.
+</ResponseField>
+
+<ResponseField name="limit" type="integer">
+  The `limit` value that was applied.
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl 'https://api.dify.ai/v1/conversations?user=user-123&limit=20' \
+  -H 'Authorization: Bearer {api-key}'
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.dify.ai/v1/conversations",
+    headers={"Authorization": "Bearer {api-key}"},
+    params={"user": "user-123", "limit": 20}
+)
+print(response.json())
+```
+
+</CodeGroup>

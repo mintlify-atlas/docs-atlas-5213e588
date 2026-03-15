@@ -1,0 +1,144 @@
+---
+title: "Model Context Protocol (MCP)"
+description: "Connect MCP servers to Dify as tool sources, and expose Dify apps as MCP-compatible tools."
+---
+
+The Model Context Protocol (MCP) is an open standard that defines a JSON-RPC 2.0 interface for AI hosts to discover and invoke tools provided by external servers. Dify implements MCP in two directions:
+
+1. **MCP client** — Dify connects to remote MCP servers and uses their tools inside agents and workflows.
+2. **MCP server** — Dify exposes any published app as an MCP tool endpoint so that external clients (such as Claude Desktop or other MCP hosts) can invoke it.
+
+## Protocol versions supported
+
+The Dify MCP implementation declares support for the following protocol versions, as defined in `core/mcp/entities.py`:
+
+```python
+SUPPORTED_PROTOCOL_VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18"]
+```
+
+When acting as a **server**, Dify negotiates using `2024-11-05` to maximise compatibility with existing MCP clients (including Claude Desktop). When acting as a **client**, Dify defaults to `2025-03-26`.
+
+## Transport mechanisms
+
+Dify's `MCPClient` (`core/mcp/mcp_client.py`) supports two HTTP transport mechanisms:
+
+| Transport | URL path suffix | Description |
+|---|---|---|
+| **Streamable HTTP** | `.../mcp` | The newer MCP transport. Dify attempts this first. |
+| **SSE (Server-Sent Events)** | `.../sse` | Older MCP transport, retained for backwards compatibility. |
+
+When you provide a server URL that does not end in `/mcp` or `/sse`, Dify first tries SSE and falls back to streamable HTTP if the connection fails.
+
+## Using MCP servers as tool sources in Dify
+
+### Connecting an MCP server
+
+<Steps>
+  <Step title="Open Tools">
+    In the Dify sidebar, click **Tools**, then click the **MCP** tab.
+  </Step>
+  <Step title="Add a server">
+    Click **Add MCP server**. Enter the server URL, an optional display name, and any required HTTP headers (such as an `Authorization` bearer token).
+  </Step>
+  <Step title="Authenticate (if required)">
+    If the server requires OAuth 2.0, Dify initiates the OAuth flow automatically. The `MCPClientWithAuthRetry` class (`core/mcp/auth_client.py`) handles token refresh transparently — if a request fails with an auth error, Dify refreshes the token and retries once before surfacing the error.
+  </Step>
+  <Step title="Verify available tools">
+    After connecting, Dify calls `tools/list` on the server and displays the available tools. Each tool's name, description, and JSON Schema input definition comes directly from the MCP server.
+  </Step>
+</Steps>
+
+### Using MCP tools in an agent
+
+Once a server is connected, its tools appear in the agent tool selector alongside built-in tools. Select one or more MCP tools, then save. The agent LLM chooses when to call them during reasoning.
+
+### Using MCP tools in a workflow
+
+Add a **Tool** node to the workflow canvas and select an MCP tool from the list. Map node inputs to the tool's parameters and connect the output to downstream nodes.
+
+## Authentication
+
+Dify's MCP client supports OAuth 2.0 for servers that require authentication. The `MCPClientWithAuthRetry` class wraps the base `MCPClient` and adds:
+
+- Automatic token acquisition on first connection.
+- Transparent token refresh on `MCPAuthError`, with a single retry per operation to avoid infinite loops.
+- PKCE (code verifier / code challenge) support for the OAuth authorization code flow.
+
+The OAuth callback state (provider ID, tenant ID, server URL, PKCE verifier, and redirect URI) is stored in Redis during the OAuth flow and consumed once the callback is received (`core/mcp/entities.py::OAuthCallbackState`).
+
+## Exposing a Dify app as an MCP server
+
+Every published Dify app can be exposed as an MCP tool endpoint. This lets external MCP clients call your Dify chatbots, completion apps, and workflows without any custom integration code.
+
+### How Dify MCP servers work
+
+The MCP server logic lives in `core/mcp/server/streamable_http.py`. When an external client calls the server, Dify handles the following JSON-RPC methods:
+
+| Method | Handler | Description |
+|---|---|---|
+| `initialize` | `handle_initialize` | Returns server capabilities and protocol version |
+| `tools/list` | `handle_list_tools` | Returns a single tool named after the Dify app |
+| `tools/call` | `handle_call_tool` | Invokes the Dify app via `AppGenerateService.generate` and returns the answer |
+| `ping` | `handle_ping` | Keepalive |
+
+The HTTP endpoint is routed at `/mcp/server/<server_code>/mcp` (see `controllers/mcp/mcp.py`).
+
+### Enabling MCP for an app
+
+<Steps>
+  <Step title="Open the app settings">
+    Navigate to your published Dify app. Click **Settings** (or the **...** menu).
+  </Step>
+  <Step title="Enable MCP server">
+    Toggle **MCP server** to on. Dify creates an `AppMCPServer` record with a unique `server_code` and sets its status to `ACTIVE`.
+  </Step>
+  <Step title="Copy the server URL">
+    Dify displays the MCP endpoint URL in the format:
+
+    ```text
+    https://<your-dify-host>/mcp/server/<server_code>/mcp
+    ```
+  </Step>
+  <Step title="Connect from an external MCP client">
+    Paste the URL into your MCP client (Claude Desktop, a custom agent, etc.). The client performs an `initialize` handshake and then can call `tools/list` and `tools/call`.
+  </Step>
+</Steps>
+
+### Tool parameter schema
+
+When a client calls `tools/list`, Dify generates a JSON Schema from the app's input form:
+
+- **Chat and agent apps** always expose a `query` string parameter plus any additional input variables.
+- **Completion and workflow apps** expose only the defined input variables — no implicit `query` field.
+- Input variables of type `file` and `file-list` are excluded from the schema because MCP does not support binary file transfer.
+- `select` variables are mapped to `string` with an `enum` constraint.
+- `number` variables are mapped to `number`.
+- `text-input` and `paragraph` variables are mapped to `string`.
+
+### Response handling
+
+| App mode | Response source |
+|---|---|
+| Chat, completion, agent chat | Returns the `answer` field |
+| Workflow | Returns the JSON-serialised `outputs` object |
+| Agent chat (streaming) | Accumulates `agent_thought` events from the streaming response |
+
+## MCP server configuration reference
+
+When configuring a Dify app as an MCP server you can set:
+
+| Field | Description |
+|---|---|
+| `description` | Sent as the tool description in `tools/list` responses and as the server `instructions` in `initialize` responses |
+| `parameters_dict` | A map of input variable names to human-readable descriptions, used to populate each parameter's `description` field in the JSON Schema |
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Tools and plugins" icon="wrench" href="/integrations/tools-and-plugins">
+    Use built-in tools, custom API tools, and workflow-as-tool alongside MCP tools.
+  </Card>
+  <Card title="Agents" icon="robot" href="/concepts/agents">
+    Configure agents that can autonomously call MCP tools.
+  </Card>
+</CardGroup>

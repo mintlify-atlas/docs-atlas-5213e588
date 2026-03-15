@@ -1,0 +1,208 @@
+---
+title: 'LLMOps monitoring'
+description: 'Monitor Dify application logs, workflow traces, annotations, and performance analytics. Integrate with external observability platforms.'
+---
+
+**LLMOps** (Large Language Model Operations) covers the practices of tracking, evaluating, and improving LLM applications in production. Dify provides built-in observability tools and integrations with leading tracing platforms.
+
+## What LLMOps means in Dify
+
+Dify instruments every app run automatically:
+
+- Each message or workflow execution is recorded with inputs, outputs, token counts, latency, and model metadata.
+- Trace data can be forwarded to external platforms for long-term storage and advanced analysis.
+- Annotations let your team label responses as correct or incorrect, building a feedback loop for prompt improvement.
+
+The core service managing trace dispatch is `OpsTraceManager` in `core/ops/ops_trace_manager.py`.
+
+## App logs: viewing message history and traces
+
+Go to **Logs & Ann. → Logs** in any app to see a paginated list of all executions.
+
+Each log entry shows:
+
+| Column | Description |
+|---|---|
+| Input | The user query or workflow inputs |
+| Output | The model's response |
+| Model | Provider and model name |
+| Tokens | Prompt tokens + completion tokens |
+| Latency | End-to-end response time in seconds |
+| Cost | Estimated API cost |
+| Created at | Timestamp of the request |
+
+Click any row to open the full trace, including the system prompt, retrieved context chunks, and intermediate tool calls (for agents).
+
+## Workflow run logs
+
+For workflow apps, each run is stored as a `WorkflowRun` record with per-node execution detail. Navigate to **Logs & Ann. → Workflow Runs** to view them.
+
+Per-node data includes:
+
+- Node name and type
+- Input and output variable values
+- Execution status (`succeeded`, `failed`, `stopped`)
+- Token usage (for LLM nodes)
+- Latency in milliseconds
+- Error message (if failed)
+
+You can filter runs by `keyword`, `status`, date range (`created_at__before`, `created_at__after`), `created_by_end_user_session_id`, or `created_by_account` — matching the `WorkflowLogQuery` parameters available in the API.
+
+## Annotations: marking correct and incorrect responses
+
+Annotations let you flag model outputs and attach preferred answers.
+
+<Steps>
+  <Step title="Open a log entry">
+    In **Logs & Ann. → Logs**, click a log row to expand the full trace.
+  </Step>
+  <Step title="Add an annotation">
+    Click the thumbs-up or thumbs-down icon. For incorrect responses, enter the expected answer in the **Annotation** field.
+  </Step>
+  <Step title="Use annotations for improvement">
+    Annotated pairs can be used in two ways:
+    - **Annotation reply**: When a future query closely matches an annotated question, Dify returns the pre-written answer directly, bypassing the model.
+    - **Fine-tuning dataset**: Export annotations as JSONL for supervised fine-tuning.
+  </Step>
+</Steps>
+
+## Performance analytics
+
+The **Overview** tab of each app displays aggregated metrics over the selected time range:
+
+| Metric | Description |
+|---|---|
+| Total messages | Number of requests processed |
+| Active users | Unique end users who sent at least one message |
+| Token usage | Total prompt + completion tokens |
+| Average latency | Mean response time across all requests |
+| Error rate | Percentage of requests that returned an error |
+
+Metrics are broken down by day on a time-series chart. Use the date picker to select a custom range (up to 90 days).
+
+## Integrations
+
+Dify can forward trace data to external LLMOps platforms. Configure integrations in **Settings → Monitoring**.
+
+Supported providers (from `TracingProviderEnum`):
+
+<AccordionGroup>
+  <Accordion title="Langfuse">
+    Langfuse is an open-source LLM observability platform.
+
+    **Required credentials**: `public_key`, `secret_key`
+    **Optional fields**: `host` (for self-hosted deployments), `project_key`
+
+    Dify sends message traces, tool call chains, and workflow runs to Langfuse as nested spans.
+  </Accordion>
+  <Accordion title="Opik (Comet)">
+    Opik is the LLM evaluation and tracing product from Comet.
+
+    **Required credentials**: `api_key`
+    **Optional fields**: `project`, `url`, `workspace`
+
+    Traces appear in the Opik project dashboard grouped by conversation or workflow run.
+  </Accordion>
+  <Accordion title="Arize Phoenix">
+    Arize Phoenix is an open-source AI observability framework.
+
+    **Required credentials**: `api_key`, `space_id`
+    **Optional fields**: `project`, `endpoint`
+
+    Dify automatically resolves the `project_url` from the Arize API after connection. If resolution fails, it defaults to `https://app.arize.com/`.
+  </Accordion>
+  <Accordion title="Phoenix (self-hosted Arize Phoenix)">
+    For self-hosted Arize Phoenix deployments.
+
+    **Required credentials**: `api_key`
+    **Optional fields**: `project`, `endpoint`
+
+    The default fallback `project_url` is `https://app.phoenix.arize.com/projects/`.
+  </Accordion>
+  <Accordion title="LangSmith">
+    LangSmith is LangChain's hosted tracing and evaluation platform.
+
+    **Required credentials**: `api_key`
+    **Optional fields**: `project`, `endpoint`
+  </Accordion>
+  <Accordion title="Weave (Weights & Biases)">
+    Weave is the LLM tracing and evaluation tool from Weights & Biases.
+
+    **Required credentials**: `api_key`
+    **Optional fields**: `project`, `entity`, `endpoint`, `host`
+  </Accordion>
+  <Accordion title="MLflow">
+    MLflow's built-in LLM tracing support.
+
+    **Required credentials**: `password`
+    **Optional fields**: `tracking_uri`, `experiment_id`, `username`
+  </Accordion>
+  <Accordion title="Databricks (MLflow)">
+    MLflow tracing hosted on Databricks.
+
+    **Required credentials**: `personal_access_token`, `client_secret`
+    **Optional fields**: `host`, `client_id`, `experiment_id`
+  </Accordion>
+</AccordionGroup>
+
+### Enabling a tracing integration
+
+<Steps>
+  <Step title="Open app monitoring settings">
+    In the app, go to **Settings → Monitoring** (or access it from the Overview page).
+  </Step>
+  <Step title="Select a provider">
+    Choose the tracing provider and click **Configure**.
+  </Step>
+  <Step title="Enter credentials">
+    Supply the required API keys and optional configuration fields. Credentials are encrypted at rest using `core/helper/encrypter.py`.
+  </Step>
+  <Step title="Enable tracing">
+    Toggle the integration on. Future runs will have their traces forwarded to the provider.
+  </Step>
+</Steps>
+
+<Note>
+  Tracing is dispatched asynchronously via Celery tasks (`tasks/ops_trace_task.py`) so it does not add latency to app responses.
+</Note>
+
+## Exporting logs for analysis
+
+Logs can be exported from the **Logs & Ann.** view:
+
+- Click **Export** to download a CSV of the filtered log entries.
+- Each row contains the input, output, model name, token counts, latency, and timestamp.
+- Use the date-range and status filters before exporting to scope the dataset.
+
+For programmatic access, use the workflow log query API with the `WorkflowLogQuery` parameters:
+
+```python
+class WorkflowLogQuery(BaseModel):
+    keyword: str | None = None
+    status: Literal["succeeded", "failed", "stopped"] | None = None
+    created_at__before: str | None = None
+    created_at__after: str | None = None
+    created_by_end_user_session_id: str | None = None
+    created_by_account: str | None = None
+    page: int = Field(default=1, ge=1, le=99999)
+    limit: int = Field(default=20, ge=1, le=100)
+```
+
+```bash
+curl "https://api.dify.ai/v1/workflows/logs?status=failed&page=1&limit=50" \
+  -H "Authorization: Bearer {api_key}"
+```
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Building workflows" icon="diagram-project" href="/guides/building-workflows">
+    Understand workflow run structure and per-node execution data.
+  </Card>
+  <Card title="Agent setup" icon="robot" href="/guides/agent-setup">
+    Configure agents and view their step-by-step trace logs.
+  </Card>
+  <Card title="Creating chatbots" icon="message" href="/guides/creating-chatbots">
+    Review conversation logs and annotation flows for chatbots.
+  </Card>
+</CardGroup>

@@ -1,122 +1,137 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Dify",
+  "theme": "maple",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#0440d4",
+    "light": "#5da0f3",
+    "dark": "#0440d4"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/dafca5d3-0f80-4f0a-94e9-1114b5182e9f.png",
+  "logo": {
+    "light": "https://media.brand.dev/e8bfec85-3c14-484f-8b8b-c549c0380636.png",
+    "dark": "https://media.brand.dev/e8bfec85-3c14-484f-8b8b-c549c0380636.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/langgenius/dify"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/langgenius/dify",
+      "x": "https://twitter.com/dify_ai",
+      "discord": "https://discord.gg/FngNHpbcY7"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
+              "introduction",
               "quickstart",
-              "development"
+              "getting-started/cloud",
+              "getting-started/self-hosting"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/overview",
+              "concepts/workflow",
+              "concepts/rag-pipeline",
+              "concepts/agents",
+              "concepts/model-providers",
+              "concepts/tools",
+              "concepts/plugins"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Guides",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
+              "guides/building-workflows",
+              "guides/creating-chatbots",
+              "guides/knowledge-base",
+              "guides/agent-setup",
+              "guides/prompt-ide",
+              "guides/llmops-monitoring"
             ]
           },
           {
-            "group": "AI tools",
+            "group": "Deployment",
             "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "deployment/docker-compose",
+              "deployment/kubernetes",
+              "deployment/environment-variables",
+              "deployment/scaling"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/model-providers",
+              "integrations/tools-and-plugins",
+              "integrations/mcp",
+              "integrations/observability"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Overview",
             "pages": [
-              "api-reference/introduction"
+              "api-reference/introduction",
+              "api-reference/authentication",
+              "api-reference/errors"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Chat",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api-reference/chat/send-message",
+              "api-reference/chat/get-conversations",
+              "api-reference/chat/get-messages"
+            ]
+          },
+          {
+            "group": "Completion",
+            "pages": [
+              "api-reference/completion/create-completion"
+            ]
+          },
+          {
+            "group": "Workflows",
+            "pages": [
+              "api-reference/workflows/run-workflow",
+              "api-reference/workflows/get-workflow-run",
+              "api-reference/workflows/list-workflow-logs"
+            ]
+          },
+          {
+            "group": "Knowledge Base",
+            "pages": [
+              "api-reference/knowledge/create-dataset",
+              "api-reference/knowledge/upload-document",
+              "api-reference/knowledge/query-dataset"
+            ]
+          },
+          {
+            "group": "Audio",
+            "pages": [
+              "api-reference/audio/speech-to-text",
+              "api-reference/audio/text-to-speech"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

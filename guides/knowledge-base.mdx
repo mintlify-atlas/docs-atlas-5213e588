@@ -1,0 +1,128 @@
+---
+title: 'Knowledge base'
+description: 'Create and manage knowledge bases (datasets) in Dify to power retrieval-augmented generation in your chatbots and workflows.'
+---
+
+A knowledge base (called a **dataset** in the Dify codebase) is a collection of documents that have been chunked, embedded, and stored in a vector index. You can attach one or more knowledge bases to a chatbot or workflow node so the model can retrieve relevant context before generating a response.
+
+## Creating a knowledge base
+
+<Steps>
+  <Step title="Navigate to Knowledge">
+    In the Dify sidebar, click **Knowledge**, then click **Create knowledge base**.
+  </Step>
+  <Step title="Name the knowledge base">
+    Enter a name. Names must be unique within your workspace — the backend enforces this with a `DatasetNameDuplicateError` check.
+  </Step>
+  <Step title="Upload documents or connect a source">
+    Upload local files, or connect an external data source such as Notion or a web URL. Supported upload formats include plain text, Markdown, PDF, HTML, XLSX, and CSV.
+  </Step>
+  <Step title="Configure the indexing pipeline">
+    Choose a chunking strategy and embedding model, then click **Save and Process**. Dify queues a background indexing job.
+  </Step>
+</Steps>
+
+## Uploading documents
+
+Supported file formats:
+
+| Format | Notes |
+|---|---|
+| `.txt`, `.md` | Plain text and Markdown |
+| `.pdf` | Text is extracted from each page |
+| `.html` | HTML tags are stripped |
+| `.xlsx`, `.csv` | Each row becomes a chunk |
+| `.docx` | Requires text-layer content (not scanned images) |
+
+<Note>
+  Files are stored via the configured storage backend (`extensions.ext_storage`). Ensure your storage provider has sufficient capacity before bulk-uploading large document sets.
+</Note>
+
+## Indexing pipeline
+
+When a document is uploaded, Dify runs it through the following pipeline:
+
+<Steps>
+  <Step title="Chunking">
+    The document is split into segments. You can choose **Automatic** (Dify selects chunk size) or **Custom** (specify the maximum token count and overlap).
+  </Step>
+  <Step title="Cleaning and preprocessing">
+    Whitespace, headers, and footers are normalised. Q&A pairs can optionally be extracted to improve retrieval precision.
+  </Step>
+  <Step title="Embedding">
+    Each chunk is passed to a text embedding model (configured per workspace or per knowledge base). The resulting vectors are stored alongside the raw text.
+  </Step>
+  <Step title="Indexing">
+    Vectors are written to the configured vector store. The index type is tracked by `IndexStructureType` and determines which retrieval methods are available.
+  </Step>
+</Steps>
+
+Document status progresses through: **Queuing → Indexing → Available**. A document in the **Error** state can be re-indexed from the document list.
+
+## Retrieval settings
+
+Retrieval behaviour is controlled per knowledge base (and can be overridden per chatbot/workflow attachment). The backend `RetrievalMethod` enum defines the available modes:
+
+| Mode | Description |
+|---|---|
+| `semantic_search` | Vector similarity search using the embedding model. Best for conceptual questions. |
+| `full_text_search` | Keyword-based full-text search. Best for exact term lookups. |
+| `hybrid_search` | Combines semantic and full-text search with a weighted reranker. |
+| `keyword_search` | Lightweight keyword matching without embeddings. |
+
+### Retrieval parameters
+
+| Parameter | Description |
+|---|---|
+| **Top K** | Number of chunks to retrieve per query. |
+| **Score threshold** | Minimum similarity score (0–1) a chunk must meet to be included in the context. |
+| **Reranking model** | Optional reranker applied after initial retrieval to re-score and sort results. |
+
+## Updating and syncing documents
+
+- **Add documents**: Upload additional files to the existing knowledge base at any time.
+- **Modify segments**: Edit individual chunks directly in the segment editor.
+- **Re-index a document**: Select a document and click **Re-index** to reprocess it with updated settings.
+- **Enable/disable documents**: Toggling a document off excludes its chunks from retrieval without deleting them.
+- **Sync external sources**: For Notion or web-scraped sources, click **Sync** to pull the latest content and re-index changed pages.
+
+<Warning>
+  Re-indexing a large document consumes embedding API credits proportional to the number of chunks. Check your model provider quota before re-indexing in bulk.
+</Warning>
+
+## Connecting to workflows and chatbots
+
+### In a chatbot
+
+Open the chatbot's **Orchestrate** view, click **Add** in the **Context** section, and select the knowledge base.
+
+### In a workflow
+
+Add a **Knowledge Retrieval** node to the canvas. In the node configuration, select one or more knowledge bases. The node outputs the retrieved chunks as a variable that can be passed to an LLM node.
+
+## Testing retrieval with hit testing
+
+The **Hit Testing** tab lets you run ad-hoc queries against a knowledge base without building a full app.
+
+<Steps>
+  <Step title="Open Hit Testing">
+    In the knowledge base detail view, click the **Hit Testing** tab.
+  </Step>
+  <Step title="Enter a query">
+    Type a test question in the query box and click **Test**.
+  </Step>
+  <Step title="Review results">
+    Dify shows the top-K retrieved chunks with their similarity scores, the document they came from, and their position in the original document. Use this to tune chunk size, top-K, and score thresholds.
+  </Step>
+</Steps>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Building workflows" icon="diagram-project" href="/guides/building-workflows">
+    Add a Knowledge Retrieval node to a workflow graph.
+  </Card>
+  <Card title="Creating chatbots" icon="message" href="/guides/creating-chatbots">
+    Attach a knowledge base to a chatbot for RAG responses.
+  </Card>
+</CardGroup>

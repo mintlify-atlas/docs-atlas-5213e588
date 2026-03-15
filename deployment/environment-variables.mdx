@@ -1,0 +1,302 @@
+---
+title: "Environment variables"
+description: "Complete reference for all environment variables available in Dify's Docker deployment. Configure security, database, storage, vector stores, mail, and more."
+---
+
+All configuration is controlled through the `.env` file in the `docker/` directory. The `.env.example` file in the repository contains defaults and inline documentation for every variable.
+
+<Tip>
+  Copy `.env.example` to `.env` and edit only the variables you need to change. Unchanged variables fall back to the defaults shown in the source file.
+</Tip>
+
+## Core setup
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SECRET_KEY` | `sk-9f73s3...` | Secret used to sign session cookies and encrypt sensitive database values. Generate a strong value with `openssl rand -base64 42`. **Change before deploying.** |
+| `INIT_PASSWORD` | _(empty)_ | If set, the admin account created during first-run setup must use this password. Maximum 30 characters. |
+| `DEPLOY_ENV` | `PRODUCTION` | Deployment environment label. Use `TESTING` to show a visual indicator in the UI. |
+| `DEBUG` | `false` | Enable debug mode. Recommended only for local development. |
+| `FLASK_DEBUG` | `false` | Enable Flask debug mode. Outputs stack traces in API responses. |
+| `LOG_LEVEL` | `INFO` | Application log level. Supported: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. |
+| `LOG_OUTPUT_FORMAT` | `text` | Log format: `text` or `json`. |
+| `MIGRATION_ENABLED` | `true` | Run database migrations automatically on startup. |
+| `CHECK_UPDATE_URL` | `https://updates.dify.ai` | URL polled for new version notifications. Set to empty to disable. |
+
+## URL configuration
+
+These variables are required when deploying behind a custom domain or when the API and frontend are on different domains.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CONSOLE_API_URL` | _(same domain)_ | Public URL of the API backend, used for OAuth redirect callbacks. Example: `https://api.console.dify.ai`. |
+| `CONSOLE_WEB_URL` | _(same domain)_ | Public URL of the web frontend. Example: `https://console.dify.ai`. |
+| `SERVICE_API_URL` | _(same domain)_ | Public URL displayed as the Service API base URL in the console. Example: `https://api.dify.ai`. |
+| `APP_API_URL` | _(same domain)_ | Backend URL for published app frontends. |
+| `APP_WEB_URL` | _(same domain)_ | Frontend URL for published apps. |
+| `FILES_URL` | _(same domain)_ | Public URL prefix for file preview and download links. Required when using file processing plugins. |
+| `INTERNAL_FILES_URL` | _(empty)_ | Internal Docker network URL for plugin daemon file access. Example: `http://api:5001`. |
+
+## Server configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DIFY_BIND_ADDRESS` | `0.0.0.0` | Address the API server binds to. |
+| `DIFY_PORT` | `5001` | Port the API server listens on. |
+| `SERVER_WORKER_AMOUNT` | `1` | Number of Gunicorn worker processes. Formula for sync workers: `(CPU cores × 2) + 1`. |
+| `SERVER_WORKER_CLASS` | `gevent` | Gunicorn worker class. Use `gevent` (default) for best throughput. |
+| `SERVER_WORKER_CONNECTIONS` | `10` | Max concurrent connections per worker (gevent only). |
+| `GUNICORN_TIMEOUT` | `360` | Request handling timeout in seconds. Increase for long SSE connections. |
+| `CELERY_WORKER_AMOUNT` | _(empty)_ | Number of Celery worker processes. Defaults to number of CPU cores when empty. |
+| `CELERY_AUTO_SCALE` | `false` | Dynamically scale Celery workers based on queue depth. |
+| `CELERY_MAX_WORKERS` | _(empty)_ | Maximum workers when `CELERY_AUTO_SCALE=true`. |
+| `CELERY_MIN_WORKERS` | _(empty)_ | Minimum workers when `CELERY_AUTO_SCALE=true`. |
+
+## Database
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DB_TYPE` | `postgresql` | Database backend. Supported: `postgresql`, `mysql`, `oceanbase`, `seekdb`. |
+| `DB_HOST` | `db_postgres` | Database hostname (Docker service name or external host). |
+| `DB_PORT` | `5432` | Database port. |
+| `DB_USERNAME` | `postgres` | Database username. For MySQL, only `root` is currently supported. |
+| `DB_PASSWORD` | `difyai123456` | Database password. **Change for production.** |
+| `DB_DATABASE` | `dify` | Database name. |
+| `SQLALCHEMY_POOL_SIZE` | `30` | SQLAlchemy connection pool size. |
+| `SQLALCHEMY_MAX_OVERFLOW` | `10` | Maximum overflow connections above the pool size. |
+| `SQLALCHEMY_POOL_RECYCLE` | `3600` | Connection recycling interval in seconds. |
+| `SQLALCHEMY_POOL_TIMEOUT` | `30` | Seconds to wait for a connection from the pool before raising a timeout. |
+| `POSTGRES_MAX_CONNECTIONS` | `100` | PostgreSQL `max_connections` server parameter. |
+| `POSTGRES_SHARED_BUFFERS` | `128MB` | PostgreSQL shared buffer memory. Recommended: 25% of available RAM. |
+| `POSTGRES_WORK_MEM` | `4MB` | Memory per database worker for query operations. |
+| `POSTGRES_EFFECTIVE_CACHE_SIZE` | `4096MB` | Planner estimate of available cache memory. |
+
+## Redis
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `REDIS_HOST` | `redis` | Redis hostname. |
+| `REDIS_PORT` | `6379` | Redis port. |
+| `REDIS_USERNAME` | _(empty)_ | Redis username (ACL). Leave empty for password-only auth. |
+| `REDIS_PASSWORD` | `difyai123456` | Redis password. **Change for production.** |
+| `REDIS_DB` | `0` | Redis database index used for caching and pub/sub. |
+| `REDIS_USE_SSL` | `false` | Enable TLS for the Redis connection. |
+| `REDIS_USE_SENTINEL` | `false` | Connect to Redis via Sentinel for high availability. |
+| `REDIS_SENTINELS` | _(empty)_ | Comma-separated list of Sentinel nodes: `host1:port1,host2:port2`. |
+| `REDIS_SENTINEL_SERVICE_NAME` | _(empty)_ | Sentinel service (master) name. |
+| `REDIS_USE_CLUSTERS` | `false` | Enable Redis Cluster mode. |
+| `REDIS_CLUSTERS` | _(empty)_ | Comma-separated list of cluster nodes: `host1:port1,host2:port2`. |
+| `CELERY_BROKER_URL` | `redis://:difyai123456@redis:6379/1` | Celery broker URL. Uses Redis database 1 by default to isolate from the cache. |
+| `PUBSUB_REDIS_CHANNEL_TYPE` | `pubsub` | Pub/sub channel type. Use `sharded` with Redis Cluster for large deployments. |
+
+## File storage
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `STORAGE_TYPE` | `opendal` | File storage backend. Options: `opendal` (local filesystem or cloud via OpenDAL), `s3`, `azure-blob`, `google-storage`, `aliyun-oss`, `tencent-cos`, `huawei-obs`, `volcengine-tos`, `baidu-obs`, `supabase`. |
+| `OPENDAL_SCHEME` | `fs` | OpenDAL scheme. `fs` for local filesystem. Other schemes (e.g., `s3`, `gcs`) delegate to OpenDAL's service drivers. |
+| `OPENDAL_FS_ROOT` | `storage` | Root path for the local filesystem scheme. |
+
+### S3
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `S3_ENDPOINT` | _(empty)_ | Custom S3 endpoint URL. Leave empty for AWS S3. |
+| `S3_REGION` | `us-east-1` | S3 bucket region. |
+| `S3_BUCKET_NAME` | `difyai` | S3 bucket name. |
+| `S3_ACCESS_KEY` | _(empty)_ | S3 access key ID. |
+| `S3_SECRET_KEY` | _(empty)_ | S3 secret access key. |
+| `S3_USE_AWS_MANAGED_IAM` | `false` | Use IAM role credentials instead of access/secret keys (for EC2/EKS deployments). |
+
+### Azure Blob Storage
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `AZURE_BLOB_ACCOUNT_NAME` | `difyai` | Azure storage account name. |
+| `AZURE_BLOB_ACCOUNT_KEY` | `difyai` | Azure storage account key. |
+| `AZURE_BLOB_CONTAINER_NAME` | `difyai-container` | Blob container name. |
+| `AZURE_BLOB_ACCOUNT_URL` | `https://<account>.blob.core.windows.net` | Storage account URL. |
+
+### Google Cloud Storage
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `GOOGLE_STORAGE_BUCKET_NAME` | `your-bucket-name` | GCS bucket name. |
+| `GOOGLE_STORAGE_SERVICE_ACCOUNT_JSON_BASE64` | _(empty)_ | Base64-encoded service account JSON key. |
+
+### Alibaba Cloud OSS
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ALIYUN_OSS_BUCKET_NAME` | `your-bucket-name` | OSS bucket name. |
+| `ALIYUN_OSS_ACCESS_KEY` | `your-access-key` | Alibaba Cloud access key ID. |
+| `ALIYUN_OSS_SECRET_KEY` | `your-secret-key` | Alibaba Cloud access key secret. |
+| `ALIYUN_OSS_ENDPOINT` | `https://oss-ap-southeast-1-internal.aliyuncs.com` | OSS endpoint URL. |
+| `ALIYUN_OSS_REGION` | `ap-southeast-1` | OSS region. |
+| `ALIYUN_OSS_AUTH_VERSION` | `v4` | Signature version. |
+
+## Vector store
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `VECTOR_STORE` | `weaviate` | Active vector database. Supported: `weaviate`, `qdrant`, `milvus`, `pgvector`, `pgvecto-rs`, `chroma`, `opensearch`, `elasticsearch`, `elasticsearch-ja`, `tidb`, `tidb_on_qdrant`, `myscale`, `relyt`, `analyticdb`, `couchbase`, `vikingdb`, `opengauss`, `tablestore`, `vastbase`, `oceanbase`, `lindorm`, `huawei_cloud`, `upstash`, `matrixone`, `clickzetta`, `alibabacloud_mysql`, `iris`, `hologres`, `baidu`. |
+| `VECTOR_INDEX_NAME_PREFIX` | `Vector_index` | Prefix for collection/index names created in the vector database. |
+
+### Weaviate
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `WEAVIATE_ENDPOINT` | `http://weaviate:8080` | Weaviate HTTP endpoint. |
+| `WEAVIATE_API_KEY` | `WVF5YTha...` | Weaviate API key. |
+| `WEAVIATE_GRPC_ENDPOINT` | `grpc://weaviate:50051` | Weaviate gRPC endpoint. |
+| `WEAVIATE_TOKENIZATION` | `word` | Tokenization strategy: `word`, `lowercase`, `whitespace`, or `field`. |
+
+### Qdrant
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `QDRANT_URL` | `http://qdrant:6333` | Qdrant HTTP endpoint. |
+| `QDRANT_API_KEY` | `difyai123456` | Qdrant API key. |
+| `QDRANT_GRPC_ENABLED` | `false` | Enable gRPC transport. |
+| `QDRANT_GRPC_PORT` | `6334` | gRPC port when enabled. |
+| `QDRANT_REPLICATION_FACTOR` | `1` | Number of replicas per collection. |
+
+### Milvus
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MILVUS_URI` | `http://host.docker.internal:19530` | Milvus endpoint URI. |
+| `MILVUS_TOKEN` | _(empty)_ | Milvus authentication token. |
+| `MILVUS_USER` | _(empty)_ | Milvus username. |
+| `MILVUS_PASSWORD` | _(empty)_ | Milvus password. |
+| `MILVUS_ENABLE_HYBRID_SEARCH` | `false` | Enable hybrid (dense + sparse) search. |
+
+### pgvector
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PGVECTOR_HOST` | `pgvector` | PostgreSQL host running the pgvector extension. |
+| `PGVECTOR_PORT` | `5432` | pgvector database port. |
+| `PGVECTOR_USER` | `postgres` | pgvector database user. |
+| `PGVECTOR_PASSWORD` | `difyai123456` | pgvector database password. |
+| `PGVECTOR_DATABASE` | `dify` | pgvector database name. |
+| `PGVECTOR_MAX_CONNECTION` | `5` | Maximum connection pool size. |
+
+### Chroma
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CHROMA_HOST` | `127.0.0.1` | Chroma server host. |
+| `CHROMA_PORT` | `8000` | Chroma server port. |
+| `CHROMA_AUTH_CREDENTIALS` | _(empty)_ | Token or credentials for Chroma authentication. |
+
+### Elasticsearch
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ELASTICSEARCH_HOST` | `0.0.0.0` | Elasticsearch host. |
+| `ELASTICSEARCH_PORT` | `9200` | Elasticsearch port. |
+| `ELASTICSEARCH_USERNAME` | `elastic` | Elasticsearch username. |
+| `ELASTICSEARCH_PASSWORD` | `elastic` | Elasticsearch password. |
+| `ELASTICSEARCH_USE_CLOUD` | `false` | Connect to Elastic Cloud Serverless. |
+| `ELASTICSEARCH_CLOUD_URL` | _(placeholder)_ | Elastic Cloud URL when `ELASTICSEARCH_USE_CLOUD=true`. |
+| `ELASTICSEARCH_API_KEY` | _(placeholder)_ | Elastic Cloud API key. |
+
+## Mail
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MAIL_TYPE` | `resend` | Mail provider. Supported: `resend`, `smtp`, `sendgrid`. |
+| `MAIL_DEFAULT_SEND_FROM` | _(empty)_ | Default sender email address. |
+| `RESEND_API_KEY` | `your-resend-api-key` | API key for the [Resend](https://resend.com) email provider. |
+| `RESEND_API_URL` | `https://api.resend.com` | Resend API base URL. |
+| `SMTP_SERVER` | _(empty)_ | SMTP server hostname. |
+| `SMTP_PORT` | `465` | SMTP port. |
+| `SMTP_USERNAME` | _(empty)_ | SMTP username. |
+| `SMTP_PASSWORD` | _(empty)_ | SMTP password. |
+| `SMTP_USE_TLS` | `true` | Enable TLS (implicit) for SMTP. |
+| `SMTP_OPPORTUNISTIC_TLS` | `false` | Use STARTTLS (opportunistic TLS) instead of implicit TLS. |
+| `SENDGRID_API_KEY` | _(empty)_ | SendGrid API key when `MAIL_TYPE=sendgrid`. |
+
+## Code execution (sandbox)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CODE_EXECUTION_ENDPOINT` | `http://sandbox:8194` | Internal endpoint of the sandbox service. |
+| `CODE_EXECUTION_API_KEY` | `dify-sandbox` | API key for the sandbox service. Change for production. |
+| `SANDBOX_API_KEY` | `dify-sandbox` | API key set on the sandbox container itself. Must match `CODE_EXECUTION_API_KEY`. |
+| `SANDBOX_ENABLE_NETWORK` | `true` | Allow network access from within the sandbox. Set to `false` to restrict outbound connections. |
+| `SANDBOX_WORKER_TIMEOUT` | `15` | Seconds before a sandbox execution times out. |
+
+## SSRF proxy
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SSRF_PROXY_HTTP_URL` | `http://ssrf_proxy:3128` | HTTP proxy URL passed to API workers. Routes workflow HTTP requests through the Squid SSRF proxy. |
+| `SSRF_PROXY_HTTPS_URL` | `http://ssrf_proxy:3128` | HTTPS proxy URL for the same. |
+| `SSRF_HTTP_PORT` | `3128` | Port the Squid proxy listens on. |
+
+## Feature flags and limits
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `APP_MAX_ACTIVE_REQUESTS` | `0` | Maximum concurrent requests per app. `0` means unlimited. |
+| `APP_MAX_EXECUTION_TIME` | `1200` | Maximum app execution time in seconds. |
+| `UPLOAD_FILE_SIZE_LIMIT` | `15` | Maximum file upload size in MB. |
+| `UPLOAD_FILE_BATCH_LIMIT` | `5` | Maximum number of files in a single upload batch. |
+| `UPLOAD_IMAGE_FILE_SIZE_LIMIT` | `10` | Maximum image upload size in MB. |
+| `UPLOAD_VIDEO_FILE_SIZE_LIMIT` | `100` | Maximum video upload size in MB. |
+| `UPLOAD_AUDIO_FILE_SIZE_LIMIT` | `50` | Maximum audio upload size in MB. |
+| `WORKFLOW_MAX_EXECUTION_STEPS` | `500` | Maximum steps a workflow run can execute. |
+| `WORKFLOW_MAX_EXECUTION_TIME` | `1200` | Maximum workflow execution time in seconds. |
+| `WORKFLOW_CALL_MAX_DEPTH` | `5` | Maximum nested workflow call depth. |
+| `MAX_VARIABLE_SIZE` | `204800` | Maximum variable payload size in bytes (200 KB). |
+| `LOOP_NODE_MAX_COUNT` | `100` | Maximum loop iterations in a workflow. |
+| `MAX_PARALLEL_LIMIT` | `10` | Maximum parallel branches in a workflow. |
+| `MAX_TOOLS_NUM` | `10` | Maximum tools an agent can be configured with. |
+| `MAX_ITERATIONS_NUM` | `99` | Maximum agent iterations. |
+| `INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` | `4000` | Maximum tokens per document segment during indexing. |
+| `TOP_K_MAX_VALUE` | `10` | Maximum top-k retrieval value for RAG. |
+| `INVITE_EXPIRY_HOURS` | `72` | Hours before a workspace invitation link expires. |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `60` | Access token expiration in minutes. |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | `30` | Refresh token expiration in days. |
+
+## Plugin daemon
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PLUGIN_DAEMON_PORT` | `5002` | Port the plugin daemon service listens on. |
+| `PLUGIN_DAEMON_KEY` | _(example value)_ | Shared authentication key between the API and plugin daemon. Change for production. |
+| `PLUGIN_MAX_PACKAGE_SIZE` | `52428800` | Maximum plugin package size in bytes (50 MB). |
+| `PLUGIN_MAX_EXECUTION_TIMEOUT` | `600` | Maximum plugin execution time in seconds. |
+| `PLUGIN_STORAGE_TYPE` | `local` | Storage backend for plugins: `local`, `aws_s3`, `tencent_cos`, `azure_blob`, `aliyun_oss`, `volcengine_tos`. |
+| `MARKETPLACE_ENABLED` | `true` | Enable the Dify Marketplace plugin browser. |
+| `FORCE_VERIFYING_SIGNATURE` | `true` | Require plugins to have a valid signature before installation. |
+
+## Observability (OpenTelemetry)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_OTEL` | `false` | Enable OpenTelemetry tracing and metrics export. |
+| `OTLP_BASE_ENDPOINT` | `http://localhost:4318` | Base OTLP collector endpoint. |
+| `OTLP_TRACE_ENDPOINT` | _(empty)_ | Overrides `OTLP_BASE_ENDPOINT` for traces only. |
+| `OTLP_METRIC_ENDPOINT` | _(empty)_ | Overrides `OTLP_BASE_ENDPOINT` for metrics only. |
+| `OTEL_SAMPLING_RATE` | `0.1` | Fraction of traces to sample (0.0–1.0). |
+| `OTEL_EXPORTER_TYPE` | `otlp` | Exporter type: `otlp` or `console`. |
+
+## Notion integration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NOTION_INTEGRATION_TYPE` | `public` | Integration type: `public` (OAuth) or `internal`. Use `internal` for local deployments without HTTPS. |
+| `NOTION_CLIENT_ID` | _(empty)_ | OAuth client ID for public Notion integration. |
+| `NOTION_CLIENT_SECRET` | _(empty)_ | OAuth client secret for public Notion integration. |
+| `NOTION_INTERNAL_SECRET` | _(empty)_ | Internal integration secret, required when `NOTION_INTEGRATION_TYPE=internal`. |
+
+## Sentry
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `API_SENTRY_DSN` | _(empty)_ | Sentry DSN for the API service. Leave empty to disable error reporting. |
+| `WEB_SENTRY_DSN` | _(empty)_ | Sentry DSN for the web frontend. |
+| `API_SENTRY_TRACES_SAMPLE_RATE` | `1.0` | Fraction of API transactions to send to Sentry (0.0–1.0). |

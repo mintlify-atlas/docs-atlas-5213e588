@@ -1,0 +1,66 @@
+---
+title: "Errors"
+description: "Error codes and response format returned by the Dify Service API"
+---
+
+## Error response format
+
+All errors return a JSON body with three fields:
+
+```json
+{
+  "code": "invalid_param",
+  "message": "Human-readable description of the error",
+  "status": 400
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `code` | string | Machine-readable error identifier |
+| `message` | string | Human-readable description |
+| `status` | integer | HTTP status code |
+
+## HTTP status codes
+
+| Status | Meaning |
+|---|---|
+| `200` | Success |
+| `400` | Bad request — invalid or missing parameters |
+| `401` | Unauthorized — missing or invalid API key |
+| `403` | Forbidden — insufficient permissions |
+| `404` | Not found — resource does not exist |
+| `409` | Conflict — resource state prevents the operation |
+| `413` | Payload too large — file exceeds size limit |
+| `415` | Unsupported media type — file format not accepted |
+| `429` | Too many requests — rate limit exceeded |
+| `500` | Internal server error |
+
+## Common error codes
+
+| Code | Status | Description |
+|---|---|---|
+| `unauthorized` | 401 | API key is missing or invalid |
+| `app_unavailable` | 400 | The application is not configured or unavailable |
+| `not_chat_app` | 400 | The endpoint requires a chat application |
+| `not_workflow_app` | 400 | The endpoint requires a workflow application |
+| `conversation_not_exists` | 404 | The conversation ID does not exist |
+| `conversation_completed` | 400 | The conversation has already ended and cannot receive new messages |
+| `provider_not_initialize` | 400 | No model provider is configured for the application |
+| `provider_quota_exceeded` | 400 | The model provider quota has been exhausted |
+| `provider_model_currently_not_support` | 400 | The selected model is not currently available |
+| `completion_request_error` | 400 | The model provider returned an error during generation |
+| `invoke_rate_limit` | 429 | The application has hit its invocation rate limit |
+| `no_audio_uploaded` | 400 | No audio file was included in the request |
+| `audio_too_large` | 413 | The uploaded audio file exceeds the maximum allowed size |
+| `unsupported_audio_type` | 415 | The audio file format is not supported |
+| `provider_not_support_speech_to_text` | 400 | The configured model provider does not support speech-to-text |
+
+## Streaming errors
+
+For streaming responses, errors that occur mid-stream are delivered as an SSE event:
+
+```
+event: error
+data: {"code": "completion_request_error", "message": "...", "status": 400}
+```

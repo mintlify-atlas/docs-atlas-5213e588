@@ -1,0 +1,128 @@
+---
+title: "Tools"
+description: "Built-in tools, custom API tools, workflow-as-tool, and MCP tools available to agents and workflow nodes."
+---
+
+Tools in Dify are callable functions that agents and workflow **tool** nodes can invoke. A tool receives typed inputs, executes an action (API call, computation, search, etc.), and returns a result that feeds back into the LLM's reasoning loop or the workflow's variable pool.
+
+The tool system is managed by `ToolManager` (`core/tools/tool_manager.py`), which loads and dispatches across four tool categories.
+
+## Tool categories
+
+<CardGroup cols={2}>
+  <Card title="Built-in tools" icon="wrench">
+    Hardcoded tools shipped with Dify. No configuration required beyond optional credentials.
+  </Card>
+  <Card title="Custom API tools" icon="code">
+    Tools you define by providing an OpenAPI/Swagger specification. Dify generates the invocation interface automatically.
+  </Card>
+  <Card title="Workflow-as-tool" icon="diagram-project">
+    Any published workflow can be surfaced as a tool, letting agents invoke complex multi-step pipelines as a single tool call.
+  </Card>
+  <Card title="MCP tools" icon="plug">
+    Tools exposed by a Model Context Protocol (MCP) server. Dify connects to the server and discovers available tools at runtime.
+  </Card>
+</CardGroup>
+
+## Built-in tools
+
+Built-in tools are provided by `BuiltinToolProviderController` and loaded from `core/tools/builtin_tool/providers/`. Current built-in provider categories include:
+
+| Provider | Description |
+|---|---|
+| `audio` | Audio processing utilities |
+| `code` | Code execution and evaluation |
+| `time` | Date and time utilities |
+| `webscraper` | Web page content extraction |
+
+Many additional tools are available through the **plugin system** (50+ tools total), including:
+
+- **Web search** — Google Search, Bing, DuckDuckGo, Brave Search
+- **Image generation** — DALL·E 3, Stable Diffusion
+- **Data & science** — Wolfram Alpha, Python REPL
+- **Productivity** — Slack, Notion, GitHub, Jira
+- **Communication** — Email send, Twilio SMS
+- **Knowledge** — Wikipedia, ArXiv, PubMed
+- **Media** — YouTube transcript, Podcast search
+- **Utilities** — QR code generation, currency conversion, weather
+
+<Tip>
+Browse the full tool library in **Tools > Explore** in the Dify console, or visit the plugin marketplace to install additional tools.
+</Tip>
+
+## Custom API tools
+
+Custom API tools (`ApiToolProviderController`, `core/tools/custom_tool/`) let you connect any REST API without writing code.
+
+<Steps>
+  <Step title="Open Tools > Custom">
+    Navigate to **Tools > Custom** in the Dify console and click **Create tool**.
+  </Step>
+  <Step title="Paste your OpenAPI spec">
+    Paste a valid OpenAPI 3.x (or Swagger 2.x) JSON or YAML specification. Dify parses the spec and generates a tool for each operation.
+  </Step>
+  <Step title="Configure authentication">
+    Select the authentication type:
+
+    | Type | When to use |
+    |---|---|
+    | None | Public APIs |
+    | API key (header) | `Authorization: Bearer ...` or custom header |
+    | API key (query param) | `?api_key=...` |
+    | Basic auth | Username + password |
+    | Custom | Any other scheme |
+  </Step>
+  <Step title="Test the tool">
+    Use the **Test** panel to call the API with sample inputs and verify the response.
+  </Step>
+  <Step title="Use in applications">
+    Add the custom tool to an agent or workflow tool node the same way you would a built-in tool.
+  </Step>
+</Steps>
+
+## Workflow-as-tool
+
+Any published workflow can be exposed as a tool (`WorkflowToolProviderController`, `core/tools/workflow_as_tool/`).
+
+<Steps>
+  <Step title="Publish a workflow">
+    In the workflow editor, click **Publish**.
+  </Step>
+  <Step title="Enable as a tool">
+    In the workflow's **Publish** settings, toggle **Expose as a tool**. Provide a name and description that the LLM will see when deciding whether to call this tool.
+  </Step>
+  <Step title="Map input parameters">
+    Define which workflow start inputs become the tool's parameters.
+  </Step>
+</Steps>
+
+This pattern is useful for reusing complex retrieval or transformation pipelines inside agents without duplicating logic.
+
+## MCP tools
+
+Model Context Protocol (MCP) tools are discovered from an external MCP server (`MCPToolProviderController`, `core/tools/mcp_tool/`). Dify connects to the server, retrieves the tool manifest, and makes each tool available inside agents and workflow nodes.
+
+<Steps>
+  <Step title="Add an MCP server">
+    Go to **Tools > MCP** and click **Add server**. Enter the server URL and any required credentials.
+  </Step>
+  <Step title="Dify discovers tools">
+    Dify queries the server's tool list and displays the available tools.
+  </Step>
+  <Step title="Add tools to an application">
+    Select the MCP tools you want to enable in your agent or workflow node.
+  </Step>
+</Steps>
+
+## Tool authorization and credentials
+
+Many tools require API keys or OAuth tokens. Credentials are managed per-tool at the workspace level:
+
+- **Workspace-level credentials** — set once by a workspace admin and shared across all applications.
+- **User-level credentials** — end users provide their own credentials at runtime (useful for tools like GitHub where each user has a different account).
+
+Credentials are encrypted at rest and never exposed in API responses.
+
+## Tool parameter types
+
+Tool parameters use `ToolParameter` entities (from `core/tools/entities/tool_entities.py`). Each parameter has a name, type (string, number, boolean, array, file), label, description, and optional default value. The description is critical — the LLM reads it to understand when and how to supply each parameter.

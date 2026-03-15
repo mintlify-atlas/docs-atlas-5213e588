@@ -1,0 +1,129 @@
+---
+title: "Model providers"
+description: "Supported LLM providers, model types, and how to connect them to your Dify workspace."
+---
+
+Dify integrates with a wide range of model providers through a unified model runtime layer (`dify_graph/model_runtime/`). Once you add a provider's credentials, every application in your workspace can use its models without any code changes.
+
+## Supported providers
+
+The provider priority order (from `_position.yaml`) lists the following providers:
+
+<CardGroup cols={3}>
+  <Card title="OpenAI" icon="brain">
+    GPT-4o, GPT-4, GPT-3.5 Turbo, o1, o3, DALL·E, Whisper, TTS
+  </Card>
+  <Card title="Anthropic" icon="brain">
+    Claude 3.5 Sonnet, Claude 3 Opus, Claude 3 Haiku
+  </Card>
+  <Card title="Google" icon="brain">
+    Gemini 1.5 Pro, Gemini 1.5 Flash, Gemini Embedding
+  </Card>
+  <Card title="Azure OpenAI" icon="cloud">
+    Azure-hosted OpenAI models via a custom endpoint and API version
+  </Card>
+  <Card title="AWS Bedrock" icon="cloud">
+    Claude, Llama, Mistral, and other models via Amazon Bedrock
+  </Card>
+  <Card title="Google Vertex AI" icon="cloud">
+    Gemini and other models through Google Cloud Vertex AI
+  </Card>
+  <Card title="Mistral AI" icon="brain">
+    Mistral Large, Mistral 8x7B, Codestral, Mistral Embed
+  </Card>
+  <Card title="Groq" icon="bolt">
+    Ultra-low-latency inference for Llama 3, Mixtral, Gemma
+  </Card>
+  <Card title="Ollama" icon="server">
+    Self-hosted local models including Llama 3, Mistral, Phi-3
+  </Card>
+  <Card title="Cohere" icon="brain">
+    Command R+, Embed v3, Rerank v3
+  </Card>
+  <Card title="DeepSeek" icon="brain">
+    DeepSeek Chat, DeepSeek Coder, DeepSeek Reasoner
+  </Card>
+  <Card title="OpenRouter" icon="arrows-split-up-and-left">
+    Unified API routing to hundreds of models from multiple providers
+  </Card>
+</CardGroup>
+
+Additional providers include: Nvidia, Nvidia NIM, Upstage, Together AI, Replicate, Hugging Face Hub, Xinference, Triton Inference Server, ZhipuAI, Baichuan, Spark, MiniMax, Tongyi, Wenxin, Moonshot, Tencent, Jina, ChatGLM, Yi, OpenLLM, LocalAI, VolcEngine MaaS, Hunyuan, SiliconFlow, PerfXCloud, Zhinao, Fireworks, MixedBread, Nomic, and Voyage.
+
+## Model types
+
+Each provider can supply one or more of the following model types (from `dify_graph/model_runtime/entities/model_entities.py`):
+
+| Type | Enum value | Description |
+|---|---|---|
+| Large language model | `llm` | Chat and text completion models |
+| Text embedding | `text-embedding` | Converts text to dense vectors for RAG |
+| Reranking | `rerank` | Cross-encoder models for re-scoring retrieval results |
+| Speech-to-text | `speech2text` | Transcribes audio to text (e.g. Whisper) |
+| Text-to-speech | `tts` | Converts text to audio |
+| Moderation | `moderation` | Content safety classification |
+
+## Connecting a model provider
+
+<Steps>
+  <Step title="Open Settings">
+    In the Dify console, click your workspace name in the top-right corner and select **Settings > Model providers**.
+  </Step>
+  <Step title="Choose a provider">
+    Click the provider you want to add. Fill in the required credentials — typically an API key, and for some providers a base URL or project ID.
+  </Step>
+  <Step title="Select a default model">
+    After saving credentials, set a default system model for each model type in **Settings > Default models**. Applications that don't specify a model explicitly will use these defaults.
+  </Step>
+  <Step title="Test the connection">
+    Click **Test** next to a model to verify the credentials are working.
+  </Step>
+</Steps>
+
+### Example: OpenAI
+
+```bash
+# Environment variable (self-hosted)
+OPENAI_API_KEY=sk-...
+```
+
+Or enter the key directly in **Settings > Model providers > OpenAI**.
+
+### Example: Azure OpenAI
+
+Azure OpenAI requires additional fields:
+
+| Field | Example |
+|---|---|
+| API key | `...` |
+| Endpoint | `https://my-resource.openai.azure.com/` |
+| API version | `2024-05-01-preview` |
+| Deployment name | `gpt-4o-prod` |
+
+## OpenAI API-compatible endpoints
+
+The `openai_api_compatible` provider lets you connect any server that implements the OpenAI Chat Completions API — including Ollama, LM Studio, LocalAI, vLLM, and others.
+
+<Steps>
+  <Step title="Add the provider">
+    In **Settings > Model providers**, click **OpenAI API compatible**.
+  </Step>
+  <Step title="Set the base URL">
+    Enter the base URL of your local or self-hosted server, for example `http://localhost:11434/v1` for Ollama.
+  </Step>
+  <Step title="Add model names">
+    List the model names you want to use. These must match the names served by your endpoint.
+  </Step>
+</Steps>
+
+## Load balancing
+
+For high-traffic production deployments, Dify supports load balancing across multiple API keys for the same provider. Go to **Settings > Model providers > [Provider] > Load balancing** to add multiple credentials. Requests are distributed across them in a round-robin fashion, and failed keys are temporarily removed from rotation.
+
+<Note>
+Load balancing is available on Dify Cloud paid plans and on self-hosted deployments.
+</Note>
+
+## Adding providers via plugins
+
+Model providers can also be installed as plugins from the Dify plugin marketplace. Plugin-based providers follow the same credentials and model-type system as built-in providers. See [Plugins](/concepts/plugins) for details.

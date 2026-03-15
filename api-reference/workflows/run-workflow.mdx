@@ -1,0 +1,167 @@
+---
+title: "Run workflow"
+description: "Execute a workflow application and receive the results"
+---
+
+## Endpoint
+
+`POST /v1/workflows/run`
+
+<Note>
+This endpoint is only available for apps with mode `workflow`.
+</Note>
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="inputs" type="object" required>
+  Key-value pairs matching the workflow's defined input variables. Pass an empty object `{}` if the workflow has no inputs.
+</ParamField>
+
+<ParamField body="response_mode" type="string">
+  How the response is delivered. Either `"blocking"` (wait for the full result) or `"streaming"` (receive events via SSE). Defaults to `"blocking"`.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  A unique identifier for the end user. Used for rate limiting and traceability.
+</ParamField>
+
+<ParamField body="files" type="array">
+  Files to pass into the workflow.
+
+  <Expandable title="file object">
+    <ParamField body="type" type="string" required>
+      File type, e.g. `"image"` or `"document"`.
+    </ParamField>
+    <ParamField body="transfer_method" type="string" required>
+      `"remote_url"` or `"local_file"`.
+    </ParamField>
+    <ParamField body="url" type="string">
+      Required when `transfer_method` is `"remote_url"`.
+    </ParamField>
+    <ParamField body="upload_file_id" type="string">
+      Required when `transfer_method` is `"local_file"`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response (blocking)
+
+<ResponseField name="workflow_run_id" type="string">
+  Unique ID for this workflow execution. Use with [Get workflow run](/api-reference/workflows/get-workflow-run) to poll status.
+</ResponseField>
+
+<ResponseField name="task_id" type="string">
+  Task ID for stopping a streaming run.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Execution result.
+
+  <Expandable title="data fields">
+    <ResponseField name="id" type="string">
+      Workflow run UUID.
+    </ResponseField>
+    <ResponseField name="workflow_id" type="string">
+      ID of the workflow definition that was executed.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Final status: `"succeeded"`, `"failed"`, or `"stopped"`.
+    </ResponseField>
+    <ResponseField name="outputs" type="object">
+      Workflow output variable values.
+    </ResponseField>
+    <ResponseField name="error" type="string">
+      Error message, present when `status` is `"failed"`.
+    </ResponseField>
+    <ResponseField name="elapsed_time" type="number">
+      Total execution time in seconds.
+    </ResponseField>
+    <ResponseField name="total_tokens" type="integer">
+      Total tokens consumed across all nodes.
+    </ResponseField>
+    <ResponseField name="total_steps" type="integer">
+      Number of steps executed.
+    </ResponseField>
+    <ResponseField name="created_at" type="integer">
+      Unix timestamp when the run started.
+    </ResponseField>
+    <ResponseField name="finished_at" type="integer">
+      Unix timestamp when the run finished.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Streaming response events
+
+When `response_mode` is `"streaming"`, the API sends Server-Sent Events:
+
+| Event type | Description |
+|---|---|
+| `workflow_started` | The workflow has started. Contains `workflow_run_id` and `task_id`. |
+| `node_started` | A node has begun executing. Contains node metadata. |
+| `node_finished` | A node has finished. Contains outputs and status. |
+| `workflow_finished` | The workflow has completed. Contains final `outputs`, `status`, and usage. |
+| `error` | An error occurred. Contains `code`, `message`, and `status`. |
+| `ping` | Keepalive event. |
+
+## Stop a running workflow
+
+`POST /v1/workflows/tasks/{task_id}/stop`
+
+<ParamField path="task_id" type="string" required>
+  The `task_id` from the `workflow_started` streaming event.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  Must match the `user` value from the original request.
+</ParamField>
+
+Returns `{"result": "success"}` on success.
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/workflows/run' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "inputs": {"text": "Summarize this for me."},
+    "response_mode": "blocking",
+    "user": "user-123"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/workflows/run",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "inputs": {"text": "Summarize this for me."},
+        "response_mode": "blocking",
+        "user": "user-123"
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

@@ -1,0 +1,225 @@
+---
+title: "Send chat message"
+description: "Send a user message and receive an AI response in a chat application"
+---
+
+## Endpoint
+
+`POST /v1/chat-messages`
+
+<Note>
+This endpoint is only available for apps with mode `chat`, `agent-chat`, or `advanced-chat`.
+</Note>
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="query" type="string" required>
+  The user's message text.
+</ParamField>
+
+<ParamField body="inputs" type="object" required>
+  Key-value pairs for the app's input variables. Pass an empty object `{}` if the app has no input variables.
+</ParamField>
+
+<ParamField body="response_mode" type="string">
+  How the response is delivered. Either `"blocking"` (wait for the full response) or `"streaming"` (receive tokens via SSE as they are generated). Defaults to `"blocking"`.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  A unique identifier for the end user. Used for rate limiting and traceability.
+</ParamField>
+
+<ParamField body="conversation_id" type="string">
+  UUID of an existing conversation to continue. Omit (or pass `null`) to start a new conversation.
+</ParamField>
+
+<ParamField body="files" type="array">
+  Files to attach to the message. Each element is an object describing a file.
+
+  <Expandable title="file object">
+    <ParamField body="type" type="string" required>
+      File type, e.g. `"image"`.
+    </ParamField>
+    <ParamField body="transfer_method" type="string" required>
+      How the file is provided: `"remote_url"` or `"local_file"`.
+    </ParamField>
+    <ParamField body="url" type="string">
+      Required when `transfer_method` is `"remote_url"`. Publicly accessible URL of the file.
+    </ParamField>
+    <ParamField body="upload_file_id" type="string">
+      Required when `transfer_method` is `"local_file"`. File ID returned by the file upload endpoint.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="auto_generate_name" type="boolean">
+  Whether Dify should automatically generate a title for the conversation. Defaults to `true`.
+</ParamField>
+
+<ParamField body="workflow_id" type="string">
+  Specific workflow version ID to use. Only applicable to advanced chat applications.
+</ParamField>
+
+## Response (blocking)
+
+<ResponseField name="message_id" type="string">
+  Unique identifier for the message.
+</ResponseField>
+
+<ResponseField name="conversation_id" type="string">
+  Conversation UUID. Use this in subsequent messages to continue the conversation.
+</ResponseField>
+
+<ResponseField name="mode" type="string">
+  App mode. Always `"chat"` for this endpoint.
+</ResponseField>
+
+<ResponseField name="answer" type="string">
+  The AI-generated response text.
+</ResponseField>
+
+<ResponseField name="metadata" type="object">
+  Metadata about the response.
+
+  <Expandable title="metadata fields">
+    <ResponseField name="usage" type="object">
+      Token usage for the request.
+
+      <Expandable title="usage fields">
+        <ResponseField name="prompt_tokens" type="integer">
+          Number of tokens in the prompt.
+        </ResponseField>
+        <ResponseField name="completion_tokens" type="integer">
+          Number of tokens in the completion.
+        </ResponseField>
+        <ResponseField name="total_tokens" type="integer">
+          Total tokens consumed.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="retriever_resources" type="array">
+      Retrieved context chunks used to answer the question (when RAG is enabled).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="created_at" type="integer">
+  Unix timestamp when the message was created.
+</ResponseField>
+
+## Streaming response events
+
+When `response_mode` is `"streaming"`, the response is a stream of Server-Sent Events. Each event has the form:
+
+```
+event: <event-type>
+data: <json-object>
+```
+
+| Event type | Description |
+|---|---|
+| `message` | A chunk of the AI response text. Contains `answer` (the new text fragment). |
+| `message_end` | Final event. Contains the full `metadata` (usage, retriever resources) and `conversation_id`. |
+| `agent_message` | Text chunk from an agent step. |
+| `agent_thought` | Internal reasoning step from the agent. |
+| `message_file` | A file generated during the response. |
+| `error` | An error occurred. Contains `code`, `message`, and `status`. |
+| `ping` | Keepalive event sent every 10 seconds. No data. |
+
+## Stop generation
+
+To stop an in-progress streaming response:
+
+`POST /v1/chat-messages/{task_id}/stop`
+
+<ParamField path="task_id" type="string" required>
+  The `task_id` returned in the first streaming event.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  Must match the `user` value from the original request.
+</ParamField>
+
+Returns `{"result": "success"}` on success.
+
+## Examples
+
+<CodeGroup>
+
+```bash curl (blocking)
+curl -X POST 'https://api.dify.ai/v1/chat-messages' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "query": "What is Dify?",
+    "inputs": {},
+    "response_mode": "blocking",
+    "user": "user-123"
+  }'
+```
+
+```bash curl (streaming)
+curl -X POST 'https://api.dify.ai/v1/chat-messages' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  --no-buffer \
+  -d '{
+    "query": "Explain RAG in simple terms",
+    "inputs": {},
+    "response_mode": "streaming",
+    "user": "user-123"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/chat-messages",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "query": "What is Dify?",
+        "inputs": {},
+        "response_mode": "blocking",
+        "user": "user-123"
+    }
+)
+print(response.json())
+```
+
+```python Python (streaming)
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/chat-messages",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "query": "Explain RAG in simple terms",
+        "inputs": {},
+        "response_mode": "streaming",
+        "user": "user-123"
+    },
+    stream=True
+)
+for line in response.iter_lines():
+    if line:
+        print(line.decode())
+```
+
+</CodeGroup>

@@ -1,0 +1,75 @@
+---
+title: "Speech to text"
+description: "Transcribe an audio file to text using the app's configured speech-to-text model"
+---
+
+## Endpoint
+
+`POST /v1/audio-to-text`
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `multipart/form-data`.
+</ParamField>
+
+### Form fields
+
+<ParamField body="file" type="file" required>
+  The audio file to transcribe. The file must be a supported format (e.g. MP3, MP4, MPEG, MPGA, M4A, WAV, WEBM).
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  A unique identifier for the end user.
+</ParamField>
+
+## Response
+
+<ResponseField name="text" type="string">
+  The transcribed text.
+</ResponseField>
+
+## Error codes
+
+| Code | Description |
+|---|---|
+| `no_audio_uploaded` | No file was included in the request. |
+| `audio_too_large` | The file exceeds the maximum allowed size. |
+| `unsupported_audio_type` | The file format is not supported. |
+| `provider_not_support_speech_to_text` | The app's model provider does not support speech-to-text. |
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/audio-to-text' \
+  -H 'Authorization: Bearer {api-key}' \
+  -F 'file=@/path/to/audio.mp3' \
+  -F 'user=user-123'
+```
+
+```python Python
+import requests
+
+with open("/path/to/audio.mp3", "rb") as f:
+    response = requests.post(
+        "https://api.dify.ai/v1/audio-to-text",
+        headers={"Authorization": "Bearer {api-key}"},
+        files={"file": ("audio.mp3", f, "audio/mpeg")},
+        data={"user": "user-123"}
+    )
+print(response.json())
+```
+
+</CodeGroup>

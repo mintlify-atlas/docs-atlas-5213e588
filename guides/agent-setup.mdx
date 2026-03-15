@@ -1,0 +1,137 @@
+---
+title: 'Agent setup'
+description: 'Configure and run AI agents in Dify that can autonomously select tools and reason through multi-step tasks.'
+---
+
+An **agent** in Dify is an application that gives an LLM access to a set of tools and lets it decide which tools to call, in what order, and with what arguments — iterating until it completes the user's request or reaches the configured iteration limit.
+
+Dify stores agents as apps with `AppMode.AGENT_CHAT`.
+
+## Creating an agent application
+
+<Steps>
+  <Step title="Create the app">
+    Go to **Studio → Create app** and select **Agent**.
+  </Step>
+  <Step title="Choose a base model">
+    Select the LLM that will drive the agent. Models with strong instruction-following and function-calling capabilities (such as `gpt-4o`) work best.
+  </Step>
+  <Step title="Write a system prompt">
+    Describe the agent's role and any constraints on tool use. For example: *"You are a research assistant. Always cite sources. Do not browse URLs unless the user explicitly requests it."*
+  </Step>
+  <Step title="Add tools">
+    In the **Tools** section, click **Add tool** and select from built-in tools or custom API tools you have configured.
+  </Step>
+  <Step title="Save and test">
+    Click **Publish**, then open the debug console to send a test message.
+  </Step>
+</Steps>
+
+## Choosing an agent strategy
+
+Dify supports two reasoning strategies:
+
+<AccordionGroup>
+  <Accordion title="Function Calling">
+    The LLM uses the model provider's native function-calling API to select and invoke tools. This is faster and more deterministic than ReAct because the model returns structured tool calls directly.
+
+    **Best for**: models that support the OpenAI function-calling API format (GPT-4o, Claude 3, Gemini, etc.).
+  </Accordion>
+  <Accordion title="ReAct (Reasoning + Acting)">
+    The agent follows a Thought → Action → Observation loop expressed in plain text. The LLM reasons in natural language, generates a tool call, receives the result, and continues until it produces a final answer.
+
+    **Best for**: models that do not support native function calling, or tasks that benefit from visible chain-of-thought reasoning.
+  </Accordion>
+</AccordionGroup>
+
+<Tip>
+  If your chosen model supports function calling, prefer that strategy — it produces fewer hallucinated tool calls and is generally more token-efficient.
+</Tip>
+
+## Adding tools to an agent
+
+Built-in tools are registered in `core/tools/tool_manager.py`. Each tool has a name, description, and a parameter schema. The LLM reads descriptions to decide when to call a tool.
+
+<CardGroup cols={2}>
+  <Card title="Built-in tools" icon="wrench">
+    Web search, Wikipedia, calculator, code interpreter, DALL-E image generation, and more — available out of the box.
+  </Card>
+  <Card title="Custom API tools" icon="plug">
+    Import any OpenAPI 3.0 spec as a tool. Dify generates the parameter schema from the spec automatically.
+  </Card>
+  <Card title="Workflow tools" icon="diagram-project">
+    Wrap a published Dify workflow as a tool. Useful for composing agents from reusable workflow components.
+  </Card>
+  <Card title="Plugin tools" icon="puzzle-piece">
+    Tools provided by installed Dify plugins extend the agent's capabilities with third-party integrations.
+  </Card>
+</CardGroup>
+
+Tool credentials are managed per-workspace under **Settings → Tools**. Tools configured there become available to all agents in the workspace.
+
+## Configuring iteration limits and output
+
+| Setting | Description |
+|---|---|
+| **Max iterations** | Maximum number of tool-call loops before the agent stops and returns its current answer. Prevents runaway loops. |
+| **Output variable** | The field in the agent's final response that is returned to the caller. |
+| **More-like-this** | Enable suggested follow-up questions generated after each response. |
+| **Speech-to-text** | Accept audio input that is transcribed before being processed by the agent. |
+
+## Testing agents with the debug console
+
+The **Debug & Preview** panel lets you run the agent interactively.
+
+1. Type a message in the chat input and press **Enter**.
+2. Watch the **Agent Thought** pane expand to show each reasoning step, tool call, and observation.
+3. Inspect the tool call arguments and return values to verify the agent is using tools correctly.
+4. Adjust the system prompt or tool descriptions and re-test without re-publishing.
+
+<Note>
+  Debug mode runs the agent with the `InvokeFrom.DEBUGGER` context. This bypasses end-user rate limits but still consumes model tokens.
+</Note>
+
+## Monitoring agent trace logs
+
+All agent runs are recorded as `Message` and tool-call trace records. View them in **Logs & Ann. → Logs**. Each log entry shows:
+
+- The full conversation thread
+- Per-step tool calls with arguments and responses
+- Token counts for each LLM call
+- Total latency and cost
+
+If you have configured a tracing integration (Langfuse, Opik, Arize Phoenix, etc.), agent traces are exported automatically. See [LLMOps monitoring](/guides/llmops-monitoring) for setup instructions.
+
+## Common agent patterns
+
+<AccordionGroup>
+  <Accordion title="Web research agent">
+    Equip the agent with a web search tool (e.g., Google Search or Bing) and a browser/scraper tool. The agent searches for information, reads pages, synthesises findings, and cites sources.
+
+    Recommended model: one with a large context window (≥ 128k tokens) to handle multiple retrieved pages.
+  </Accordion>
+  <Accordion title="Code execution agent">
+    Add the **Code Interpreter** tool. The agent writes Python code to answer quantitative questions, process data, or generate charts. Results are returned as text or file attachments.
+
+    Ensure the sandbox environment is enabled and configured in your Dify deployment.
+  </Accordion>
+  <Accordion title="Multi-tool orchestration">
+    Combine several tools — for example, web search + code interpreter + a custom CRM API tool. The agent routes each sub-task to the appropriate tool based on the tool descriptions.
+
+    Give each tool a clear, specific description to minimise ambiguity in tool selection.
+  </Accordion>
+</AccordionGroup>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Building workflows" icon="diagram-project" href="/guides/building-workflows">
+    Use workflows for deterministic, graph-based automation instead of agentic loops.
+  </Card>
+  <Card title="LLMOps monitoring" icon="chart-line" href="/guides/llmops-monitoring">
+    Export agent traces to external observability platforms.
+  </Card>
+  <Card title="Prompt IDE" icon="terminal" href="/guides/prompt-ide">
+    Refine system prompts before deploying the agent.
+  </Card>
+</CardGroup>

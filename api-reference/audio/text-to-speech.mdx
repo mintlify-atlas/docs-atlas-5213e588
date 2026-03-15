@@ -1,0 +1,96 @@
+---
+title: "Text to speech"
+description: "Convert text or a chat message to audio using the app's configured TTS model"
+---
+
+## Endpoint
+
+`POST /v1/text-to-audio`
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="text" type="string">
+  The text to convert to speech. Provide either `text` or `message_id`, not both.
+</ParamField>
+
+<ParamField body="message_id" type="string">
+  UUID of a chat message. Dify will use the message's answer text as input. Provide either `message_id` or `text`, not both.
+</ParamField>
+
+<ParamField body="voice" type="string">
+  Voice identifier to use for synthesis. Available voices depend on the configured TTS provider. Leave unset to use the app's default voice.
+</ParamField>
+
+<ParamField body="streaming" type="boolean">
+  Whether to stream the audio response. When `true`, audio data is returned as a chunked binary stream. Defaults to `false`.
+</ParamField>
+
+<ParamField body="user" type="string">
+  A unique identifier for the end user.
+</ParamField>
+
+## Response
+
+The response body is the raw audio data (e.g. `audio/mpeg`). The `Content-Type` response header indicates the format.
+
+When `streaming` is `true`, the response is a chunked audio stream.
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/text-to-audio' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -o output.mp3 \
+  -d '{
+    "text": "Hello, welcome to Dify!",
+    "user": "user-123"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/text-to-audio",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "text": "Hello, welcome to Dify!",
+        "user": "user-123"
+    }
+)
+
+with open("output.mp3", "wb") as f:
+    f.write(response.content)
+```
+
+</CodeGroup>
+
+<Tip>
+To convert a specific chat message response to speech, use `message_id` instead of `text`:
+
+```json
+{
+  "message_id": "abc-123",
+  "user": "user-123"
+}
+```
+</Tip>

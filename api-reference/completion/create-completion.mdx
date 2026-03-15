@@ -1,0 +1,159 @@
+---
+title: "Create completion"
+description: "Send a prompt to a completion application and receive a generated response"
+---
+
+## Endpoint
+
+`POST /v1/completion-messages`
+
+<Note>
+This endpoint is only available for apps with mode `completion`. For chat-style applications, use [Send chat message](/api-reference/chat/send-message).
+</Note>
+
+## Authentication
+
+<Note>Pass your API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your application's API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="inputs" type="object" required>
+  Key-value pairs for the app's input variables. Pass an empty object `{}` if the app defines no input variables.
+</ParamField>
+
+<ParamField body="query" type="string">
+  The prompt text. Defaults to an empty string.
+</ParamField>
+
+<ParamField body="response_mode" type="string">
+  How the response is delivered. Either `"blocking"` (wait for the full response) or `"streaming"` (receive tokens via SSE as they are generated). Defaults to `"blocking"`.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  A unique identifier for the end user. Used for rate limiting and traceability.
+</ParamField>
+
+<ParamField body="files" type="array">
+  Files to attach to the request.
+
+  <Expandable title="file object">
+    <ParamField body="type" type="string" required>
+      File type, e.g. `"image"`.
+    </ParamField>
+    <ParamField body="transfer_method" type="string" required>
+      `"remote_url"` or `"local_file"`.
+    </ParamField>
+    <ParamField body="url" type="string">
+      Required when `transfer_method` is `"remote_url"`.
+    </ParamField>
+    <ParamField body="upload_file_id" type="string">
+      Required when `transfer_method` is `"local_file"`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response (blocking)
+
+<ResponseField name="message_id" type="string">
+  Unique identifier for the generated message.
+</ResponseField>
+
+<ResponseField name="mode" type="string">
+  App mode. Always `"completion"` for this endpoint.
+</ResponseField>
+
+<ResponseField name="answer" type="string">
+  The generated text.
+</ResponseField>
+
+<ResponseField name="metadata" type="object">
+  <Expandable title="metadata fields">
+    <ResponseField name="usage" type="object">
+      <Expandable title="usage fields">
+        <ResponseField name="prompt_tokens" type="integer">Tokens in the prompt.</ResponseField>
+        <ResponseField name="completion_tokens" type="integer">Tokens in the completion.</ResponseField>
+        <ResponseField name="total_tokens" type="integer">Total tokens consumed.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="retriever_resources" type="array">
+      RAG context chunks used to generate the answer.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="created_at" type="integer">
+  Unix timestamp when the message was created.
+</ResponseField>
+
+## Streaming response events
+
+When `response_mode` is `"streaming"`, the response is a stream of Server-Sent Events:
+
+| Event type | Description |
+|---|---|
+| `message` | A chunk of generated text. Contains `answer` (the new fragment). |
+| `message_end` | Final event. Contains `metadata` (usage, retriever resources). |
+| `error` | An error occurred. Contains `code`, `message`, and `status`. |
+| `ping` | Keepalive event. |
+
+## Stop generation
+
+To stop an in-progress streaming response:
+
+`POST /v1/completion-messages/{task_id}/stop`
+
+<ParamField path="task_id" type="string" required>
+  The `task_id` returned in the first streaming event.
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  Must match the `user` value from the original request.
+</ParamField>
+
+Returns `{"result": "success"}` on success.
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/completion-messages' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "inputs": {"topic": "large language models"},
+    "query": "Write a short summary.",
+    "response_mode": "blocking",
+    "user": "user-123"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/completion-messages",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "inputs": {"topic": "large language models"},
+        "query": "Write a short summary.",
+        "response_mode": "blocking",
+        "user": "user-123"
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

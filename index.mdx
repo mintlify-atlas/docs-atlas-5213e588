@@ -1,97 +1,94 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Dify — LLM Application Development Platform"
+description: "Build and deploy production-ready AI applications with visual workflow orchestration, RAG pipelines, agent capabilities, and a full-featured REST API."
 ---
 
-## Setting up
-
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get your first AI app running in under 5 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Dify Cloud" icon="cloud" href="/getting-started/cloud">
+    Use Dify instantly with no setup required.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Self-Hosting" icon="server" href="/getting-started/self-hosting">
+    Deploy Dify in your own infrastructure with Docker Compose.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api-reference/introduction">
+    Integrate Dify into your application with the REST API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What is Dify?
 
-Everything you need to create world-class documentation.
+Dify is an open-source platform for building and deploying LLM-powered applications. Its intuitive visual interface combines AI workflow orchestration, RAG pipelines, agent capabilities, model management, and LLMOps observability — enabling teams to go from prototype to production without deep ML expertise.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+Whether you're building a customer support chatbot, a document analysis pipeline, a coding assistant, or a complex multi-step agentic workflow, Dify provides the primitives and infrastructure to do it reliably.
 
-## Need inspiration?
+## Core capabilities
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<CardGroup cols={2}>
+  <Card title="Visual Workflow Builder" icon="diagram-project" href="/concepts/workflow">
+    Drag-and-drop canvas for composing multi-step LLM pipelines with branches, loops, and parallel execution.
+  </Card>
+  <Card title="RAG Pipeline" icon="database" href="/concepts/rag-pipeline">
+    Ingest documents, chunk and embed them, and retrieve relevant context with hybrid search and reranking.
+  </Card>
+  <Card title="Agent Framework" icon="robot" href="/concepts/agents">
+    Build agents using Function Calling or ReAct reasoning with 50+ built-in tools and custom tool support.
+  </Card>
+  <Card title="Model Management" icon="microchip" href="/concepts/model-providers">
+    Connect to OpenAI, Anthropic, Google Gemini, Mistral, local Ollama models, and hundreds more providers.
+  </Card>
+  <Card title="Prompt IDE" icon="terminal" href="/guides/prompt-ide">
+    Craft, compare, and iterate on prompts with a side-by-side model comparison interface.
+  </Card>
+  <Card title="LLMOps" icon="chart-line" href="/guides/llmops-monitoring">
+    Monitor logs, trace executions, annotate outputs, and improve your app based on real production data.
+  </Card>
+  <Card title="Plugin System" icon="puzzle-piece" href="/concepts/plugins">
+    Extend Dify with custom tools, model providers, and agent behaviors through a plugin architecture.
+  </Card>
+  <Card title="REST API" icon="webhook" href="/api-reference/introduction">
+    Backend-as-a-Service: every Dify capability is accessible via a clean, well-documented REST API.
+  </Card>
+</CardGroup>
+
+## How to deploy Dify
+
+<CardGroup cols={3}>
+  <Card title="Dify Cloud" icon="cloud" href="/getting-started/cloud">
+    Zero-setup SaaS. Start building immediately with a free sandbox plan.
+  </Card>
+  <Card title="Docker Compose" icon="docker" href="/deployment/docker-compose">
+    Run the full Dify stack locally or on a VM with a single command.
+  </Card>
+  <Card title="Kubernetes" icon="server" href="/deployment/kubernetes">
+    Deploy to production with Helm charts for high-availability workloads.
+  </Card>
+</CardGroup>
+
+## Supported model providers
+
+Dify integrates with hundreds of LLMs out of the box, including:
+
+- **OpenAI** — GPT-4o, GPT-4, GPT-3.5, o1, o3, embeddings, DALL·E
+- **Anthropic** — Claude 3.5 Sonnet, Claude 3 Opus, Claude Haiku
+- **Google** — Gemini 2.0, Gemini 1.5 Pro, Gemini Flash, Embeddings
+- **Mistral AI** — Mistral Large, Mistral Small, Mixtral models
+- **Meta Llama** — Llama 3.3, Llama 3.2 via Ollama or hosted inference
+- **Cohere**, **Together AI**, **Replicate**, **Hugging Face**, and many more
+
+<Tip>
+  You can also connect to any OpenAI API-compatible endpoint, including self-hosted models via Ollama, LM Studio, or vLLM.
+</Tip>
+
+## Community and support
+
+<CardGroup cols={2}>
+  <Card title="GitHub Discussions" icon="github" href="https://github.com/langgenius/dify/discussions">
+    Ask questions, share ideas, and get help from the community.
+  </Card>
+  <Card title="Discord" icon="discord" href="https://discord.gg/FngNHpbcY7">
+    Chat with the Dify team and thousands of builders in real time.
+  </Card>
+</CardGroup>

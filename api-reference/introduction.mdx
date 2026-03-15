@@ -1,33 +1,59 @@
 ---
-title: 'Introduction'
-description: 'Example section for showcasing API endpoints'
+title: "API reference"
+description: "Overview of the Dify Service API — base URL, versioning, and request conventions"
 ---
 
-<Note>
-  If you're not looking to build API reference documentation, you can delete
-  this section by removing the api-reference folder.
-</Note>
+The Dify Service API lets you integrate your published applications into any product or workflow. Each API key is scoped to a single application, so every call targets that app's configuration.
 
-## Welcome
+## Base URL
 
-There are two ways to build API documentation: [OpenAPI](https://mintlify.com/docs/api-playground/openapi/setup) and [MDX components](https://mintlify.com/docs/api-playground/mdx/configuration). For the starter kit, we are using the following OpenAPI specification.
+```
+https://api.dify.ai/v1
+```
 
-<Card
-  title="Plant Store Endpoints"
-  icon="leaf"
-  href="https://github.com/mintlify/starter/blob/main/api-reference/openapi.json"
->
-  View the OpenAPI specification file
-</Card>
+For self-hosted deployments, replace the host with your own domain:
+
+```
+https://<your-domain>/v1
+```
+
+## Versioning
+
+The API is currently on **v1**. The version prefix is part of the path, not a header. Breaking changes will be introduced under a new version prefix.
+
+## Request format
+
+- All request bodies must be **JSON** with `Content-Type: application/json`, except file upload endpoints which use `multipart/form-data`.
+- All responses are JSON.
+- Timestamps are returned as Unix epoch integers (seconds).
+
+## Response envelope
+
+Successful responses return the resource directly. Errors return a structured object:
+
+```json
+{
+  "code": "invalid_param",
+  "message": "query is required",
+  "status": 400
+}
+```
+
+See [Errors](/api-reference/errors) for the full list of error codes.
 
 ## Authentication
 
-All API endpoints are authenticated using Bearer tokens and picked up from the specification file.
+All endpoints require a Bearer token. See [Authentication](/api-reference/authentication) for details.
 
-```json
-"security": [
-  {
-    "bearerAuth": []
-  }
-]
-```
+## Content types
+
+| Endpoint type | Request `Content-Type` |
+|---|---|
+| JSON body | `application/json` |
+| File upload | `multipart/form-data` |
+
+## Streaming
+
+Endpoints that support `response_mode: "streaming"` return [Server-Sent Events (SSE)](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). Each event has an `event` field describing its type, followed by a `data` field containing a JSON object.
+
+Blocking responses (`response_mode: "blocking"`) return a single JSON object once generation completes.

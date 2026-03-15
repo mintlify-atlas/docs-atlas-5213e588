@@ -1,0 +1,146 @@
+---
+title: "Create dataset"
+description: "Create a new knowledge base (dataset) to store and index documents"
+---
+
+## Endpoint
+
+`POST /v1/datasets`
+
+<Note>
+Dataset API endpoints use a **dataset API key**, not an app API key. Generate one in **Settings → API Keys** within the knowledge base section of the Dify dashboard.
+</Note>
+
+## Authentication
+
+<Note>Pass your dataset API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your dataset API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Body
+
+<ParamField body="name" type="string" required>
+  Name of the dataset. Between 1 and 40 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description. Maximum 400 characters.
+</ParamField>
+
+<ParamField body="indexing_technique" type="string">
+  Indexing method. Either `"high_quality"` (uses an embedding model for semantic search) or `"economy"` (keyword-based search). Required if no default is configured.
+</ParamField>
+
+<ParamField body="permission" type="string">
+  Access control. One of `"only_me"`, `"all_team_members"`, or `"partial_members"`. Defaults to `"only_me"`.
+</ParamField>
+
+<ParamField body="embedding_model" type="string">
+  Name of the embedding model to use, e.g. `"text-embedding-3-small"`. Required when `indexing_technique` is `"high_quality"` and no workspace default is set.
+</ParamField>
+
+<ParamField body="embedding_model_provider" type="string">
+  Provider of the embedding model, e.g. `"openai"`. Required when `embedding_model` is set.
+</ParamField>
+
+<ParamField body="retrieval_model" type="object">
+  Retrieval configuration.
+
+  <Expandable title="retrieval_model fields">
+    <ParamField body="search_method" type="string">
+      `"semantic_search"`, `"keyword_search"`, or `"hybrid_search"`.
+    </ParamField>
+    <ParamField body="reranking_enable" type="boolean">
+      Whether to use a reranking model.
+    </ParamField>
+    <ParamField body="top_k" type="integer">
+      Number of results to retrieve.
+    </ParamField>
+    <ParamField body="score_threshold_enabled" type="boolean">
+      Whether to filter results by similarity score.
+    </ParamField>
+    <ParamField body="score_threshold" type="number">
+      Minimum similarity score (0–1) when `score_threshold_enabled` is `true`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="provider" type="string">
+  Dataset provider. Defaults to `"vendor"`. Use `"external"` for externally hosted knowledge bases.
+</ParamField>
+
+## Response
+
+<ResponseField name="id" type="string">
+  UUID of the newly created dataset.
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  Dataset name.
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Dataset description.
+</ResponseField>
+
+<ResponseField name="indexing_technique" type="string">
+  The indexing technique used.
+</ResponseField>
+
+<ResponseField name="permission" type="string">
+  Access permission level.
+</ResponseField>
+
+<ResponseField name="document_count" type="integer">
+  Number of documents in the dataset.
+</ResponseField>
+
+<ResponseField name="word_count" type="integer">
+  Total word count across all documents.
+</ResponseField>
+
+<ResponseField name="created_at" type="integer">
+  Unix timestamp of creation.
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/datasets' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Product Documentation",
+    "indexing_technique": "high_quality",
+    "permission": "only_me"
+  }'
+```
+
+```python Python
+import requests
+
+response = requests.post(
+    "https://api.dify.ai/v1/datasets",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "name": "Product Documentation",
+        "indexing_technique": "high_quality",
+        "permission": "only_me"
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

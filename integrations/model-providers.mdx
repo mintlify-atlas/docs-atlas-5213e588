@@ -1,0 +1,190 @@
+---
+title: "Model providers"
+description: "Connect LLMs, embedding models, rerankers, speech, and image generation providers to Dify."
+---
+
+Dify separates model configuration from application logic. You connect your API keys once in workspace settings, then select the right model per app or per node — without touching any code.
+
+## Model types
+
+Dify uses models for different purposes. Each provider may offer one or more types.
+
+| Type | Purpose |
+|---|---|
+| **LLM** | Text inference and reasoning — the core of every Dify application |
+| **Text embedding** | Converts text into vectors for knowledge base indexing and retrieval |
+| **Reranking** | Re-scores retrieved chunks by relevance before passing them to the LLM |
+| **Speech-to-text** | Transcribes audio input |
+| **Text-to-speech** | Synthesises speech from text output |
+| **Image generation** | Produces images from text prompts |
+
+## Adding a model provider
+
+<Steps>
+  <Step title="Open workspace settings">
+    Click your workspace name in the top-right corner, then select **Settings**.
+  </Step>
+  <Step title="Navigate to Model Provider">
+    In the settings sidebar, click **Model Provider**. The page lists every supported provider.
+  </Step>
+  <Step title="Select a provider and enter credentials">
+    Click **Set up** (or **Edit**) next to the provider you want. Enter the required API key or credentials and click **Save**.
+  </Step>
+  <Step title="Verify the connection">
+    Dify validates the credentials immediately. A green check mark confirms the provider is active.
+  </Step>
+</Steps>
+
+<Note>
+  API keys are encrypted at rest using a per-tenant encryption key. They are never returned in plain text by the API.
+</Note>
+
+## Supported providers
+
+The list below reflects the providers defined in the platform's `_position.yaml` ordering. Cloud providers are listed first, followed by open-weight and self-hosted options.
+
+### Cloud LLM providers
+
+<CardGroup cols={2}>
+  <Card title="OpenAI" icon="robot">
+    GPT-4o, GPT-4, GPT-3.5-Turbo, and o-series reasoning models. Supports LLM, embedding, image generation (DALL·E), speech-to-text (Whisper), and text-to-speech.
+  </Card>
+  <Card title="Anthropic" icon="brain">
+    Claude 3 Opus, Sonnet, and Haiku model families. Supports LLM only.
+  </Card>
+  <Card title="Google" icon="google">
+    Gemini 1.5 Pro, Gemini 1.5 Flash, and Gemini 1.0 Pro. Supports LLM and embedding.
+  </Card>
+  <Card title="Azure OpenAI" icon="microsoft">
+    Azure-hosted OpenAI models. Configure with an Azure endpoint URL, API key, and deployment name.
+  </Card>
+  <Card title="Vertex AI" icon="cloud">
+    Google Cloud Vertex AI — Gemini models and Model Garden. Requires a service account JSON credential.
+  </Card>
+  <Card title="Amazon Bedrock" icon="aws">
+    Anthropic Claude, Meta Llama, Mistral, and other foundation models through AWS Bedrock.
+  </Card>
+  <Card title="Mistral AI" icon="wind">
+    Mistral Large, Mistral Small, Mixtral, and open-weight Mistral models. Supports LLM and embedding.
+  </Card>
+  <Card title="Cohere" icon="circle-nodes">
+    Command R, Command R+, and Embed models. Supports LLM, embedding, and reranking.
+  </Card>
+  <Card title="NVIDIA NIM" icon="microchip">
+    NVIDIA-hosted inference for open models (Llama 3, Mistral, etc.) via the NIM API.
+  </Card>
+  <Card title="Groq" icon="bolt">
+    Ultra-fast inference for open-weight models (Llama 3, Mixtral, Gemma) using Groq's LPU hardware.
+  </Card>
+  <Card title="Together AI" icon="users">
+    Hosted inference for 100+ open-source models.
+  </Card>
+  <Card title="OpenRouter" icon="route">
+    Unified API gateway to 200+ models across many providers.
+  </Card>
+  <Card title="Fireworks AI" icon="fire">
+    Fast inference for open-weight models with Function Calling support.
+  </Card>
+  <Card title="SiliconFlow" icon="wave-square">
+    Chinese LLM hosting provider with DeepSeek, Qwen, and other models.
+  </Card>
+  <Card title="DeepSeek" icon="magnifying-glass">
+    DeepSeek-V3 and DeepSeek-R1 (reasoning) models.
+  </Card>
+  <Card title="Hugging Face Hub" icon="code-branch">
+    Any model deployed on the Hugging Face Inference API or Inference Endpoints.
+  </Card>
+</CardGroup>
+
+### Chinese providers
+
+Dify ships native integrations for Alibaba Cloud Tongyi Qianwen (`tongyi`), Baidu WenXin (`wenxin`), Tencent Hunyuan (`hunyuan`), Moonshot (`moonshot`), ZhipuAI ChatGLM (`zhipuai`, `chatglm`), Baichuan (`baichuan`), Minimax (`minimax`), iFlytek Spark (`spark`), 01.AI (`yi`), and VolcEngine MaaS (`volcengine_maas`).
+
+### Embedding and reranking specialists
+
+| Provider | Types |
+|---|---|
+| **Jina** | Embedding, reranking |
+| **Cohere** | Embedding, reranking |
+| **Voyage** | Embedding, reranking |
+| **Mixedbread** | Embedding, reranking |
+| **Nomic** | Embedding |
+| **Upstage** | Embedding, reranking |
+
+## OpenAI-compatible (local and self-hosted) providers
+
+Many self-hosted inference servers speak the OpenAI API dialect. Dify ships dedicated provider integrations for the most common ones.
+
+<AccordionGroup>
+  <Accordion title="Ollama">
+    Run open-weight models locally using Ollama. Configure the base URL (default `http://localhost:11434`) and select which model to use. No API key is required for local access.
+
+    ```text
+    Base URL: http://localhost:11434
+    Model:    llama3.2
+    ```
+  </Accordion>
+  <Accordion title="LM Studio">
+    LM Studio exposes a local server that is compatible with the OpenAI API. Set the base URL to `http://localhost:1234/v1` and choose the loaded model.
+  </Accordion>
+  <Accordion title="vLLM">
+    Deploy vLLM with the `--api-key` flag and point Dify at your vLLM endpoint. Both LLM and embedding model types are supported, depending on the model.
+  </Accordion>
+  <Accordion title="Xinference">
+    Xorbits Inference (Xinference) exposes OpenAI-compatible endpoints. Add the server URL and the model UID after launching your model with `xinference launch`.
+  </Accordion>
+  <Accordion title="OpenAI API compatible (generic)">
+    Use the `openai_api_compatible` provider to connect to any server that follows the OpenAI REST spec. Provide the base URL, an optional API key, and a model name.
+  </Accordion>
+</AccordionGroup>
+
+## System model configuration
+
+The **System Model Settings** panel (at the top of the Model Provider page) lets you pick workspace-wide defaults.
+
+| Setting | Purpose |
+|---|---|
+| **Default inference model** | The LLM used by new apps before you configure a per-app model |
+| **Default embedding model** | The embedding model used when creating knowledge bases |
+| **Default reranking model** | Applied to hybrid and semantic retrieval when no per-knowledge-base override is set |
+| **Default speech-to-text model** | Used when voice input is enabled |
+| **Default text-to-speech model** | Used for audio output in chatbots |
+
+## Load balancing across API keys
+
+If you have multiple API keys for the same provider, you can distribute inference load across them to stay within per-key rate limits.
+
+<Steps>
+  <Step title="Open provider settings">
+    On the Model Provider page, click **Edit** next to the provider.
+  </Step>
+  <Step title="Add additional API keys">
+    Click **Add API key** and enter a second (or third) key. Each key can be given a display label for tracking.
+  </Step>
+  <Step title="Enable load balancing">
+    Toggle **Load balancing** to `On`. Dify distributes requests round-robin across the configured keys.
+  </Step>
+</Steps>
+
+<Tip>
+  Load balancing is applied at the provider level. If a key returns a rate-limit error, Dify logs the failure and routes the next request to a different key automatically.
+</Tip>
+
+## Per-app model configuration
+
+Every Dify application can override the workspace defaults.
+
+- **Chatbots and agents**: Open the app, go to **Orchestrate → Model**, and select the model and parameters (temperature, max tokens, etc.).
+- **Workflow LLM nodes**: Click the LLM node on the canvas. The right-hand panel lets you choose any model that has been configured in your workspace.
+- **Advanced chatflows**: Each LLM node in the flow graph has its own model selection.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Tools and plugins" icon="wrench" href="/integrations/tools-and-plugins">
+    Extend your apps with search, code execution, and other built-in tools.
+  </Card>
+  <Card title="Observability" icon="chart-line" href="/integrations/observability">
+    Trace LLM calls to Langfuse, LangSmith, and other providers.
+  </Card>
+</CardGroup>

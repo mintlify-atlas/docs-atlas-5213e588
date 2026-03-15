@@ -1,0 +1,185 @@
+---
+title: "Workflow"
+description: "Dify's visual node-based pipeline for orchestrating LLM calls, knowledge retrieval, code execution, and branching logic."
+---
+
+A **workflow** in Dify is a directed graph of nodes executed in sequence or parallel. Each node performs one unit of work — an LLM call, a knowledge retrieval, a tool invocation, a branch decision, and so on. Nodes are connected by edges that carry variables from one node to the next.
+
+Workflows power two application types:
+
+- **Workflow** — a stateless pipeline triggered by a single input and producing a final output.
+- **Advanced chatflow** — a workflow with built-in conversation memory, suitable for multi-turn chat.
+
+## Node types
+
+The runtime defines the following built-in node types (from `dify_graph/enums.py`).
+
+<AccordionGroup>
+  <Accordion title="start / end / answer">
+    - **start** — entry point of the graph; defines the input variables for the workflow.
+    - **end** — exit point for a workflow application; returns the final result.
+    - **answer** — exit point for a chatflow application; streams a response back to the user.
+  </Accordion>
+
+  <Accordion title="llm">
+    Calls a configured language model with a prompt template. You can reference upstream variables in the system prompt and user message. Supports vision inputs when the model supports it.
+  </Accordion>
+
+  <Accordion title="knowledge-retrieval">
+    Queries one or more knowledge bases. Configurable retrieval mode (semantic, full-text, hybrid, or keyword), reranking model, and score threshold. Retrieved chunks are passed as a variable to downstream nodes.
+  </Accordion>
+
+  <Accordion title="if-else">
+    Evaluates a condition and routes execution down one of two branches. Conditions can compare variables using standard operators (equals, contains, greater-than, etc.).
+  </Accordion>
+
+  <Accordion title="code">
+    Executes arbitrary Python or JavaScript code inside the dify-sandbox isolated runtime. Receives upstream variables as inputs and returns a dict of output variables.
+  </Accordion>
+
+  <Accordion title="template-transform">
+    Renders a Jinja2 template with variables from the variable pool. Useful for constructing prompt fragments or formatting output.
+  </Accordion>
+
+  <Accordion title="question-classifier">
+    Sends the user's question to an LLM that classifies it into one of N configurable categories, then routes to the corresponding downstream branch.
+  </Accordion>
+
+  <Accordion title="http-request">
+    Makes an outbound HTTP request (GET, POST, PUT, DELETE, PATCH). Supports header and body templating. The response body, status code, and headers are available as output variables.
+  </Accordion>
+
+  <Accordion title="tool">
+    Invokes a built-in tool, custom API tool, or workflow-as-tool. See [Tools](/concepts/tools) for the full list.
+  </Accordion>
+
+  <Accordion title="loop">
+    Repeats a sub-graph until a loop-end condition is met. Contains `loop-start` and `loop-end` internal nodes.
+  </Accordion>
+
+  <Accordion title="iteration">
+    Applies a sub-graph to every item in a list variable. Similar to `map` over an array. Contains an `iteration-start` internal node.
+  </Accordion>
+
+  <Accordion title="parameter-extractor">
+    Uses an LLM to extract structured parameters from unstructured text. Outputs a typed dict for use in downstream nodes.
+  </Accordion>
+
+  <Accordion title="variable-aggregator / assigner">
+    Merges variables from multiple branches into a single output variable (aggregator), or assigns a value to an existing variable (assigner).
+  </Accordion>
+
+  <Accordion title="document-extractor">
+    Extracts text content from a file variable (PDF, Word, etc.) and makes it available as a string variable.
+  </Accordion>
+
+  <Accordion title="list-operator">
+    Filters, sorts, or slices a list variable.
+  </Accordion>
+
+  <Accordion title="agent">
+    Embeds an agent node that runs a configured agent strategy (Function Calling or ReAct) within the workflow graph. See [Agents](/concepts/agents).
+  </Accordion>
+
+  <Accordion title="human-input">
+    Pauses workflow execution and waits for a human to provide input before continuing.
+  </Accordion>
+
+  <Accordion title="datasource">
+    Connects to an external data source through a datasource plugin.
+  </Accordion>
+</AccordionGroup>
+
+## Visual canvas
+
+You build workflows in the Dify console on a drag-and-drop canvas.
+
+<Steps>
+  <Step title="Add a node">
+    Click the **+** button on the canvas or drag a node type from the node panel on the left sidebar.
+  </Step>
+  <Step title="Configure the node">
+    Select a node to open its configuration panel. Each node type exposes its own fields — for example, an **llm** node lets you pick the model, write the system prompt, and map input variables.
+  </Step>
+  <Step title="Connect nodes">
+    Drag from the output port of one node to the input port of another to create an edge. Edges carry the output variables of the source node into the variable pool of the target node.
+  </Step>
+  <Step title="Reference variables">
+    In any text field, type `{{` to open the variable picker. You can reference any variable in scope: start inputs, system variables (e.g. `sys.query`, `sys.user_id`), or the outputs of any upstream node.
+  </Step>
+  <Step title="Test a node">
+    Click **Run this node** on any node to execute it in isolation with sample inputs, without running the full workflow.
+  </Step>
+  <Step title="Run the full workflow">
+    Click **Run** in the toolbar to execute the entire workflow with test inputs and step through the results node by node.
+  </Step>
+</Steps>
+
+## Variables and data flow
+
+The graph runtime maintains a **variable pool** — a key-value store that accumulates outputs as nodes execute. Variable references follow the pattern `node_id.output_key`.
+
+```
+start.query           → the user's input text
+start.files           → uploaded file references
+llm_1.text            → the LLM's text output
+knowledge_1.result    → retrieved document chunks
+code_1.output         → dict returned by code node
+http_1.body           → HTTP response body string
+http_1.status_code    → HTTP response status integer
+```
+
+**System variables** are injected automatically and available in every node:
+
+| Variable | Description |
+|---|---|
+| `sys.query` | The user's input message |
+| `sys.user_id` | Authenticated user identifier |
+| `sys.app_id` | Application identifier |
+| `sys.workflow_id` | Workflow identifier |
+| `sys.workflow_run_id` | Unique run identifier |
+| `sys.files` | File objects uploaded with the request |
+
+## Environment variables
+
+Environment variables are static values defined at the workflow level, stored separately from node configuration. Reference them as `env.MY_VARIABLE`. Use them for API base URLs, feature flags, and other values that differ between environments.
+
+## Testing and debugging
+
+- **Single-node run** — select a node and click **Run this node** to test it in isolation.
+- **Full run** — click **Run** in the toolbar to execute the entire workflow with custom test inputs.
+- **Trace panel** — after a run, select any node in the run trace to inspect its inputs, outputs, and token usage.
+- **Debug logs** — in the Dify console, go to **Monitoring > Workflow runs** to review historical executions.
+
+<Tip>
+Use the **Debug logging layer** (enabled by default in development) to get verbose per-node execution logs in the API server output.
+</Tip>
+
+## Publishing a workflow as an API
+
+Once your workflow is ready, you can expose it as a REST endpoint.
+
+<Steps>
+  <Step title="Publish">
+    Click **Publish** in the workflow editor toolbar. Dify saves the current graph as the active version.
+  </Step>
+  <Step title="Get the API key">
+    In the **API Access** panel, copy your app's API key.
+  </Step>
+  <Step title="Call the API">
+    Send a POST request to the workflow endpoint:
+
+    ```bash
+    curl -X POST https://api.dify.ai/v1/workflows/run \
+      -H 'Authorization: Bearer {api-key}' \
+      -H 'Content-Type: application/json' \
+      -d '{
+        "inputs": { "query": "What is Dify?" },
+        "response_mode": "streaming",
+        "user": "user-123"
+      }'
+    ```
+  </Step>
+</Steps>
+
+See the [Workflows API reference](/api-reference/workflows/run-workflow) for the full request and response schema.

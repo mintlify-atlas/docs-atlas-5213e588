@@ -1,0 +1,129 @@
+---
+title: 'Prompt IDE'
+description: 'Use the Dify Prompt IDE to craft, test, and version prompts for your LLM applications.'
+---
+
+The **Prompt IDE** is an interactive workspace for authoring and evaluating prompts before embedding them in a chatbot, workflow node, or agent. It lets you iterate quickly without deploying a full app.
+
+## What the Prompt IDE is
+
+The Prompt IDE provides:
+
+- A **system prompt editor** with syntax highlighting for Dify's variable interpolation syntax
+- A **chat/completion panel** to run the prompt against a live model
+- **Side-by-side model comparison** to evaluate multiple models on the same prompt
+- **Bulk test runs** against a predefined dataset of input/output pairs
+- **Prompt versioning** so you can save and restore earlier drafts
+
+Access the Prompt IDE from within any chatbot or completion app by clicking the **Prompt IDE** button in the Orchestrate view.
+
+## Crafting system prompts
+
+A well-structured system prompt typically includes:
+
+1. **Role definition** — who the assistant is
+2. **Task scope** — what it should and should not do
+3. **Output format** — whether to respond in bullet points, JSON, plain prose, etc.
+4. **Constraints** — tone, language, length limits
+
+Example:
+
+```text
+You are a concise technical writer. Summarise the provided documentation in
+no more than three bullet points. Always use plain English. Do not speculate
+beyond what the documentation states.
+```
+
+## Using variables in prompts
+
+Dify uses double-brace syntax to interpolate runtime variables into prompts:
+
+```text
+{{variable_name}}
+```
+
+Variables are populated from the app's input fields (defined in the **Variables** section of the Orchestrate view) or from upstream workflow node outputs.
+
+Example prompt with variables:
+
+```text
+You are a support agent for {{company_name}}.
+The customer's account tier is {{account_tier}}.
+Answer the following question: {{user_question}}
+```
+
+When the app runs, `company_name`, `account_tier`, and `user_question` are replaced with the actual values before the prompt is sent to the model.
+
+<Note>
+  Variable names are case-sensitive. A variable referenced in the prompt but missing from the app's input definitions will appear as a literal `{{variable_name}}` string in the final prompt.
+</Note>
+
+## Comparing models side by side
+
+<Steps>
+  <Step title="Open the comparison view">
+    In the Prompt IDE, click **Add model** to open a second model panel.
+  </Step>
+  <Step title="Configure each model">
+    Select different providers or model versions, and adjust parameters independently (temperature, max tokens, etc.).
+  </Step>
+  <Step title="Run the same prompt">
+    Enter a user message and click **Run**. Both models receive the same system prompt and user input, and their responses appear side by side.
+  </Step>
+  <Step title="Compare outputs">
+    Evaluate quality, verbosity, and latency. You can add more panels to compare up to several models simultaneously.
+  </Step>
+</Steps>
+
+## Running bulk tests
+
+Bulk tests let you evaluate a prompt against a dataset of predefined inputs and expected outputs.
+
+<Steps>
+  <Step title="Prepare a test dataset">
+    Create a dataset in the **Annotation** view, or import a CSV with columns matching your app's input variable names.
+  </Step>
+  <Step title="Run the batch">
+    Click **Batch run** in the Prompt IDE, select the dataset, and start the job. Dify sends each row as a separate request.
+  </Step>
+  <Step title="Review results">
+    Each result shows the model's output, token usage, and latency. You can flag responses as correct or incorrect to build an annotation dataset for fine-tuning or future regression tests.
+  </Step>
+</Steps>
+
+<Warning>
+  Bulk test runs consume model API credits for every row in the dataset. Run against a small sample first to estimate cost.
+</Warning>
+
+## Saving and versioning prompts
+
+Dify stores the prompt configuration alongside each published app version. To save a prompt draft:
+
+1. Click **Save** in the Prompt IDE toolbar.
+2. The draft is stored as the current working version for the app.
+3. When you click **Publish**, the draft is snapshotted as a new published version.
+
+You can view and restore earlier published versions from the **Version history** dropdown in the app's settings.
+
+## Pre/post-processing with LLM Generator
+
+The **LLM Generator** feature lets you add a lightweight LLM transformation step before or after the main prompt:
+
+- **Pre-processing**: Rewrite or classify user input before it reaches the main system prompt. Useful for input sanitisation, language detection, or intent classification.
+- **Post-processing**: Transform or validate the model's output. For example, extract a JSON object from a free-text response, or translate the answer into another language.
+
+Each generator step is configured with its own model, prompt template, and output variable.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Building workflows" icon="diagram-project" href="/guides/building-workflows">
+    Embed a refined prompt into an LLM node in a workflow.
+  </Card>
+  <Card title="Creating chatbots" icon="message" href="/guides/creating-chatbots">
+    Apply a system prompt to a chatbot application.
+  </Card>
+  <Card title="LLMOps monitoring" icon="chart-line" href="/guides/llmops-monitoring">
+    Track how prompt changes affect response quality over time.
+  </Card>
+</CardGroup>

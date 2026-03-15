@@ -1,0 +1,168 @@
+---
+title: "Query dataset"
+description: "Perform retrieval (hit testing) against a dataset to find relevant document chunks"
+---
+
+## Endpoint
+
+`POST /v1/datasets/{dataset_id}/retrieve`
+
+<Note>
+This endpoint also accepts requests at `/v1/datasets/{dataset_id}/hit-testing`.
+</Note>
+
+<Note>
+Dataset API endpoints use a **dataset API key**, not an app API key.
+</Note>
+
+## Authentication
+
+<Note>Pass your dataset API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your dataset API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `application/json`.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="dataset_id" type="string" required>
+  UUID of the dataset to query.
+</ParamField>
+
+### Body
+
+<ParamField body="query" type="string" required>
+  The search query. Maximum 250 characters.
+</ParamField>
+
+<ParamField body="retrieval_model" type="object">
+  Override the dataset's default retrieval settings for this request.
+
+  <Expandable title="retrieval_model fields">
+    <ParamField body="search_method" type="string">
+      `"semantic_search"`, `"keyword_search"`, or `"hybrid_search"`.
+    </ParamField>
+    <ParamField body="reranking_enable" type="boolean">
+      Whether to apply reranking.
+    </ParamField>
+    <ParamField body="reranking_model" type="object">
+      Reranking model configuration.
+
+      <Expandable title="reranking_model fields">
+        <ParamField body="reranking_provider_name" type="string">
+          Provider name.
+        </ParamField>
+        <ParamField body="reranking_model_name" type="string">
+          Model name.
+        </ParamField>
+      </Expandable>
+    </ParamField>
+    <ParamField body="top_k" type="integer">
+      Maximum number of chunks to return.
+    </ParamField>
+    <ParamField body="score_threshold_enabled" type="boolean">
+      Whether to apply a score threshold filter.
+    </ParamField>
+    <ParamField body="score_threshold" type="number">
+      Minimum similarity score (0–1) when `score_threshold_enabled` is `true`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response
+
+<ResponseField name="query" type="object">
+  Echo of the query with its embedding.
+
+  <Expandable title="query fields">
+    <ResponseField name="content" type="string">
+      The query text.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="records" type="array">
+  Matched document chunks, ordered by relevance.
+
+  <Expandable title="record object">
+    <ResponseField name="segment" type="object">
+      The matched segment.
+
+      <Expandable title="segment fields">
+        <ResponseField name="id" type="string">
+          Segment UUID.
+        </ResponseField>
+        <ResponseField name="content" type="string">
+          The text content of the chunk.
+        </ResponseField>
+        <ResponseField name="document_id" type="string">
+          UUID of the parent document.
+        </ResponseField>
+        <ResponseField name="dataset_id" type="string">
+          UUID of the dataset.
+        </ResponseField>
+        <ResponseField name="position" type="integer">
+          Chunk position within the document.
+        </ResponseField>
+        <ResponseField name="word_count" type="integer">
+          Word count of the chunk.
+        </ResponseField>
+        <ResponseField name="created_at" type="integer">
+          Unix timestamp of creation.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="score" type="number">
+      Similarity score (0–1).
+    </ResponseField>
+    <ResponseField name="tsne_position" type="object">
+      2D position for visualisation. May be `null`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/datasets/{dataset_id}/retrieve' \
+  -H 'Authorization: Bearer {api-key}' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "query": "How do I configure a model provider?",
+    "retrieval_model": {
+      "search_method": "semantic_search",
+      "top_k": 5
+    }
+  }'
+```
+
+```python Python
+import requests
+
+dataset_id = "your-dataset-id"
+
+response = requests.post(
+    f"https://api.dify.ai/v1/datasets/{dataset_id}/retrieve",
+    headers={"Authorization": "Bearer {api-key}"},
+    json={
+        "query": "How do I configure a model provider?",
+        "retrieval_model": {
+            "search_method": "semantic_search",
+            "top_k": 5
+        }
+    }
+)
+print(response.json())
+```
+
+</CodeGroup>

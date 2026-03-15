@@ -1,0 +1,135 @@
+---
+title: "Upload document"
+description: "Upload a file to a dataset and create a document from it"
+---
+
+## Endpoint
+
+`POST /v1/datasets/{dataset_id}/document/create_by_file`
+
+<Note>
+Dataset API endpoints use a **dataset API key**, not an app API key.
+</Note>
+
+## Authentication
+
+<Note>Pass your dataset API key in the `Authorization` header: `Authorization: Bearer {api-key}`</Note>
+
+## Request
+
+### Headers
+
+<ParamField header="Authorization" type="string" required>
+  `Bearer {api-key}` — your dataset API key.
+</ParamField>
+
+<ParamField header="Content-Type" type="string" required>
+  Must be `multipart/form-data`.
+</ParamField>
+
+### Path parameters
+
+<ParamField path="dataset_id" type="string" required>
+  UUID of the dataset to add the document to.
+</ParamField>
+
+### Form fields
+
+<ParamField body="file" type="file" required>
+  The file to upload. Supported formats include PDF, TXT, MD, HTML, DOCX, CSV, and more.
+</ParamField>
+
+<ParamField body="data" type="string">
+  A JSON-encoded string containing additional document configuration.
+
+  <Expandable title="data fields">
+    <ParamField body="indexing_technique" type="string">
+      `"high_quality"` or `"economy"`. Defaults to the dataset's configured technique.
+    </ParamField>
+    <ParamField body="process_rule" type="object">
+      Chunking and preprocessing rules.
+
+      <Expandable title="process_rule fields">
+        <ParamField body="mode" type="string">
+          `"automatic"` to use Dify's default rules, or `"custom"` to specify your own.
+        </ParamField>
+        <ParamField body="rules" type="object">
+          Required when `mode` is `"custom"`. Contains `pre_processing_rules` (array) and `segmentation` (object with `separator`, `max_tokens`, and `chunk_overlap`).
+        </ParamField>
+      </Expandable>
+    </ParamField>
+    <ParamField body="doc_form" type="string">
+      Document form type. `"text_model"` (default) or `"qa_model"`.
+    </ParamField>
+    <ParamField body="doc_language" type="string">
+      Language of the document content. Defaults to `"English"`.
+    </ParamField>
+    <ParamField body="retrieval_model" type="object">
+      Retrieval settings (same schema as in [Create dataset](/api-reference/knowledge/create-dataset)).
+    </ParamField>
+    <ParamField body="embedding_model" type="string">
+      Embedding model to use for this document.
+    </ParamField>
+    <ParamField body="embedding_model_provider" type="string">
+      Provider of the embedding model.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Response
+
+<ResponseField name="document" type="object">
+  The created document.
+
+  <Expandable title="document fields">
+    <ResponseField name="id" type="string">
+      Document UUID.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Document name (derived from the uploaded filename).
+    </ResponseField>
+    <ResponseField name="indexing_status" type="string">
+      Current indexing status: `"waiting"`, `"parsing"`, `"cleaning"`, `"splitting"`, `"indexing"`, `"completed"`, or `"error"`.
+    </ResponseField>
+    <ResponseField name="word_count" type="integer">
+      Word count of the document.
+    </ResponseField>
+    <ResponseField name="created_at" type="integer">
+      Unix timestamp of creation.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="batch" type="string">
+  Batch ID for this indexing job. Use this to poll indexing status.
+</ResponseField>
+
+## Examples
+
+<CodeGroup>
+
+```bash curl
+curl -X POST 'https://api.dify.ai/v1/datasets/{dataset_id}/document/create_by_file' \
+  -H 'Authorization: Bearer {api-key}' \
+  -F 'file=@/path/to/document.pdf' \
+  -F 'data={"indexing_technique":"high_quality","process_rule":{"mode":"automatic"}}'
+```
+
+```python Python
+import requests
+
+dataset_id = "your-dataset-id"
+
+with open("/path/to/document.pdf", "rb") as f:
+    response = requests.post(
+        f"https://api.dify.ai/v1/datasets/{dataset_id}/document/create_by_file",
+        headers={"Authorization": "Bearer {api-key}"},
+        files={"file": f},
+        data={
+            "data": '{"indexing_technique": "high_quality", "process_rule": {"mode": "automatic"}}'
+        }
+    )
+print(response.json())
+```
+
+</CodeGroup>

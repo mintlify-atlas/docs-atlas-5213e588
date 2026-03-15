@@ -1,0 +1,145 @@
+---
+title: "RAG pipeline"
+description: "How Dify ingests documents, chunks and embeds them, and retrieves relevant passages at query time."
+---
+
+Dify's **Retrieval-Augmented Generation (RAG) pipeline** lets you connect a language model to your own documents. You upload files, Dify extracts and indexes the content, and at query time the most relevant passages are retrieved and injected into the LLM prompt.
+
+## Ingestion pipeline
+
+When you upload a document to a knowledge base, it passes through the following stages.
+
+<Steps>
+  <Step title="Upload">
+    Add files through the console or via the [Knowledge Base API](/api-reference/knowledge/upload-document). You can also connect external sources such as Notion pages.
+  </Step>
+  <Step title="Extract">
+    Dify selects the appropriate extractor based on file type and pulls the raw text. Extractors live in `core/rag/extractor/`.
+
+    | File type | Extractor |
+    |---|---|
+    | PDF | `pdf_extractor.py` |
+    | Word (`.docx`) | `word_extractor.py` |
+    | Excel (`.xlsx`) | `excel_extractor.py` |
+    | CSV | `csv_extractor.py` |
+    | Markdown | `markdown_extractor.py` |
+    | HTML | `html_extractor.py` |
+    | Plain text | `text_extractor.py` |
+    | Notion pages | `notion_extractor.py` |
+    | Web (Firecrawl) | `firecrawl/` |
+    | Web (Jina Reader) | `jina_reader_extractor.py` |
+  </Step>
+  <Step title="Clean">
+    The extracted text is normalised — whitespace is collapsed, boilerplate is removed, and encoding issues are corrected. Cleaners live in `core/rag/cleaner/`.
+  </Step>
+  <Step title="Split (chunk)">
+    The cleaned text is divided into overlapping chunks. Two strategies are available (`core/rag/splitter/`):
+
+    - **Fixed-size splitting** (`fixed_text_splitter.py`) — splits by a configured token or character count with a configurable overlap.
+    - **Recursive splitting** (`text_splitter.py`) — attempts to split on natural boundaries (paragraphs, sentences) before falling back to character splits.
+  </Step>
+  <Step title="Embed">
+    Each chunk is converted to a dense vector by a configured embedding model. Dify caches embeddings to avoid re-computing unchanged chunks (`core/rag/embedding/cached_embedding.py`).
+  </Step>
+  <Step title="Index">
+    Chunks and their vectors are written to the vector store and, optionally, a full-text search index. The index processor lives in `core/rag/index_processor/`.
+  </Step>
+</Steps>
+
+## Supported file types
+
+| Format | Notes |
+|---|---|
+| PDF | Full text extraction including multi-column layouts |
+| Word (`.docx`) | Paragraphs and tables |
+| Excel (`.xlsx`) | Sheet data as structured text |
+| CSV | Tabular data |
+| Markdown (`.md`) | Preserves heading structure |
+| HTML | Body text extraction |
+| Plain text (`.txt`) | Direct ingest |
+| Notion | Connected via Notion integration |
+| Web pages | Via Firecrawl or Jina Reader integrations |
+
+## Chunking strategies
+
+<AccordionGroup>
+  <Accordion title="Fixed-size chunking">
+    Splits text into segments of a fixed token or character length, with a configurable overlap window. Overlap prevents context loss at chunk boundaries. This is the default and is suitable for most use cases.
+
+    ```
+    chunk_size: 500 tokens
+    chunk_overlap: 50 tokens
+    ```
+  </Accordion>
+  <Accordion title="Recursive/semantic chunking">
+    Attempts to split on natural boundaries — paragraphs first, then sentences, then characters — to keep related content together. Produces variable-length chunks that respect document structure.
+  </Accordion>
+  <Accordion title="Parent-child chunking">
+    Stores large parent chunks for context and small child chunks for precise matching. Retrieval matches against child chunks but returns the parent chunk to the LLM.
+  </Accordion>
+</AccordionGroup>
+
+## Embedding models
+
+You can choose any text-embedding model configured in your Dify workspace. The embedding model is set per knowledge base and cannot be changed after indexing without re-indexing.
+
+Popular choices:
+
+- `text-embedding-3-small` / `text-embedding-3-large` (OpenAI)
+- `embed-english-v3.0` / `embed-multilingual-v3.0` (Cohere)
+- Local models via Ollama or Xinference
+
+## Retrieval modes
+
+Dify supports four retrieval methods (from `core/rag/retrieval/retrieval_methods.py`):
+
+| Mode | Value | How it works |
+|---|---|---|
+| Semantic search | `semantic_search` | Cosine similarity between the query embedding and chunk embeddings in the vector store |
+| Full-text search | `full_text_search` | BM25 keyword search over the raw chunk text |
+| Hybrid search | `hybrid_search` | Runs both semantic and full-text search in parallel and merges results |
+| Keyword search | `keyword_search` | Exact keyword matching |
+
+<Tip>
+Hybrid search generally gives the best recall. Use semantic search when your documents use domain-specific vocabulary that keyword search would miss.
+</Tip>
+
+## Reranking
+
+After initial retrieval, an optional **reranking** step re-scores each candidate chunk using a cross-encoder model and returns the top-K results. Reranking improves precision at the cost of a small additional latency.
+
+Reranking models are configured in `core/rag/rerank/`. Supported providers include Cohere Rerank, Jina Reranker, and any rerank-type model added through the model provider system.
+
+Configure reranking per knowledge base in **Settings > Retrieval settings**:
+
+```json
+{
+  "reranking_model": {
+    "provider": "cohere",
+    "model": "rerank-english-v3.0"
+  },
+  "top_k": 5,
+  "score_threshold": 0.5
+}
+```
+
+## Connecting a knowledge base to a workflow
+
+Use the **knowledge-retrieval** node in a workflow to query a knowledge base at runtime.
+
+<Steps>
+  <Step title="Add a knowledge-retrieval node">
+    Drag the **Knowledge retrieval** node onto the canvas and connect it after your **Start** node.
+  </Step>
+  <Step title="Select knowledge bases">
+    In the node configuration panel, pick one or more knowledge bases to query.
+  </Step>
+  <Step title="Configure retrieval settings">
+    Set the retrieval mode, top-K, score threshold, and (optionally) the reranking model.
+  </Step>
+  <Step title="Reference the result">
+    The node outputs a `result` variable containing the retrieved chunks. Reference it in an LLM node prompt as `{{#knowledge_retrieval_1.result#}}`.
+  </Step>
+</Steps>
+
+You can also attach knowledge bases directly to a Chatbot or Agent application in **Orchestrate > Context**.

@@ -1,0 +1,176 @@
+---
+title: 'Creating chatbots'
+description: 'Build and deploy conversational chatbot applications in Dify, with support for knowledge base retrieval, conversation memory, and multi-channel deployment.'
+---
+
+Dify supports two types of conversation-focused applications: **Chatbot** and **Chatflow**. Both expose a chat interface but differ in how the underlying logic is structured.
+
+## Chatbot vs Chatflow
+
+<CardGroup cols={2}>
+  <Card title="Chatbot" icon="message">
+    A single-turn or multi-turn conversation driven by a system prompt and optional knowledge base retrieval. The simplest way to deploy an LLM-powered assistant.
+  </Card>
+  <Card title="Chatflow" icon="diagram-project">
+    A conversation app backed by a visual workflow graph (the `advanced-chat` app mode). Suitable when each user turn should trigger complex, branching logic.
+  </Card>
+</CardGroup>
+
+The `AppMode` enum in the backend reflects this: `AppMode.CHAT` for standard chatbots and `AppMode.ADVANCED_CHAT` for chatflows.
+
+## Creating a basic chatbot
+
+<Steps>
+  <Step title="Create the app">
+    In the Dify sidebar, click **Studio → Create app**, choose **Chatbot**, and give it a name.
+  </Step>
+  <Step title="Open the Orchestrate view">
+    After creation, you land on the **Orchestrate** tab. This is where you configure the model, system prompt, and retrieval settings.
+  </Step>
+  <Step title="Choose a model">
+    In the **Model** section, select your provider and model (e.g., `openai / gpt-4o-mini`). Adjust temperature and max tokens as needed.
+  </Step>
+  <Step title="Write a system prompt">
+    In the **System** prompt box, enter the instructions that govern the assistant's behaviour for every conversation.
+  </Step>
+  <Step title="Publish and test">
+    Click **Publish**, then open the **Preview** panel on the right to send test messages.
+  </Step>
+</Steps>
+
+## System prompt configuration
+
+The system prompt sets the assistant's persona, constraints, and response style. It is prepended to every conversation and is not visible to end users.
+
+Best practices:
+
+- State the assistant's role explicitly: *"You are a customer support agent for Acme Corp."*
+- Define what the assistant should and should not do.
+- Use `{{variable_name}}` placeholders for dynamic content injected at runtime.
+
+<Tip>
+  Keep system prompts concise. Very long prompts consume tokens on every turn and can degrade model attention on the actual user query.
+</Tip>
+
+## Context window management
+
+Dify automatically manages the conversation history passed to the model on each turn. In the **Context** section of the Orchestrate view you can configure:
+
+- **Max messages**: the number of previous turns to include in the context window.
+- **Max tokens**: a hard cap on the total tokens sent to the model, including history.
+
+Older messages are dropped from the context when limits are reached, preserving the most recent exchanges.
+
+## Adding knowledge base retrieval
+
+<Steps>
+  <Step title="Open the Context panel">
+    In the Orchestrate view, click **Add** in the **Context** section.
+  </Step>
+  <Step title="Select a knowledge base">
+    Choose one or more knowledge bases. The chatbot will perform a similarity search against these datasets on every user message.
+  </Step>
+  <Step title="Configure retrieval settings">
+    Set the **Retrieval mode** (`semantic_search`, `full_text_search`, or `hybrid_search`), **Top K** (number of chunks to retrieve), and **Score threshold** (minimum similarity score).
+  </Step>
+  <Step title="Add a citation variable (optional)">
+    Enable **Citation and attribution** to surface source references in the assistant's response.
+  </Step>
+</Steps>
+
+## Conversation memory and history
+
+Every chatbot conversation is stored as a `Conversation` record. The `conversation_id` field in the API payload links subsequent turns to the same conversation thread.
+
+- If `conversation_id` is omitted or empty, a new conversation is created.
+- If `auto_generate_name` is `true` (the default), Dify generates a conversation title from the first user message.
+- Conversation history is visible in **Logs & Ann.** → **Conversations**.
+
+## Chat API payload
+
+The `ChatRequestPayload` accepted by `POST /chat-messages` is:
+
+```python
+class ChatRequestPayload(BaseModel):
+    inputs: dict[str, Any]
+    query: str
+    files: list[dict[str, Any]] | None = None
+    response_mode: Literal["blocking", "streaming"] | None = None
+    conversation_id: UUIDStrOrEmpty | None = Field(default=None)
+    retriever_from: str = Field(default="dev")
+    auto_generate_name: bool = Field(default=True)
+    workflow_id: str | None = Field(default=None)
+```
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `inputs` | `object` | Yes | App-level input variables defined in the Orchestrate view. |
+| `query` | `string` | Yes | The user's message for this turn. |
+| `files` | `array` | No | File attachments (images, documents) for multimodal models. |
+| `response_mode` | `string` | No | `blocking` or `streaming`. |
+| `conversation_id` | `string` (UUID) | No | Omit to start a new conversation; supply to continue an existing one. |
+| `auto_generate_name` | `boolean` | No | Auto-generate a conversation title. Defaults to `true`. |
+| `workflow_id` | `string` | No | Workflow ID for advanced-chat (Chatflow) apps. |
+
+<Warning>
+  `conversation_id` must be a valid UUID when provided. Passing a malformed value returns a 400 error.
+</Warning>
+
+<CodeGroup>
+
+```bash New conversation
+curl -X POST https://api.dify.ai/v1/chat-messages \
+  -H "Authorization: Bearer {api_key}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {},
+    "query": "What are your business hours?",
+    "response_mode": "blocking",
+    "user": "user-456"
+  }'
+```
+
+```bash Continue a conversation
+curl -X POST https://api.dify.ai/v1/chat-messages \
+  -H "Authorization: Bearer {api_key}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inputs": {},
+    "query": "Can I get a refund?",
+    "response_mode": "streaming",
+    "conversation_id": "3c90c3cc-0d44-4b50-8888-8dd25736052a",
+    "user": "user-456"
+  }'
+```
+
+</CodeGroup>
+
+## Deploying a chatbot
+
+### Embedded web widget
+
+1. Go to **Overview → Embed** in the app settings.
+2. Copy the `<script>` snippet and paste it into your website's HTML before `</body>`.
+3. Optionally customize the widget's color, position, and button icon.
+
+### Standalone web URL
+
+Dify generates a public URL for every published chatbot. Share it directly or embed it in an `<iframe>`.
+
+### API integration
+
+Use the `POST /chat-messages` endpoint with a server-side API key to integrate the chatbot into your own backend. Keep the API key secret — never expose it to browser clients.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Knowledge base" icon="database" href="/guides/knowledge-base">
+    Create and configure the knowledge bases that power retrieval-augmented responses.
+  </Card>
+  <Card title="Prompt IDE" icon="terminal" href="/guides/prompt-ide">
+    Iterate on system prompts and compare model responses side by side.
+  </Card>
+  <Card title="LLMOps monitoring" icon="chart-line" href="/guides/llmops-monitoring">
+    View conversation logs, annotations, and performance analytics.
+  </Card>
+</CardGroup>

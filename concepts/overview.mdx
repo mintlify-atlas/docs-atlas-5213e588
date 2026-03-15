@@ -1,0 +1,109 @@
+---
+title: "Core concepts overview"
+description: "How Dify's application types, building blocks, and platform components fit together."
+---
+
+Dify is an open-source LLM application development platform. This page explains the key abstractions — application types, building blocks, and how they connect — so you can quickly find the right construct for what you're building.
+
+## Application types
+
+Every Dify application belongs to one of five types.
+
+<CardGroup cols={2}>
+  <Card title="Chatbot" icon="message">
+    A conversational interface backed by a single LLM call. Good for Q&A assistants, customer support bots, and interactive prompts where you don't need multi-step logic.
+  </Card>
+  <Card title="Text generator" icon="pen-line">
+    A one-shot text completion application. The user provides inputs and the model returns a generated text result. Common uses: summarisation, translation, content generation.
+  </Card>
+  <Card title="Agent" icon="robot">
+    An LLM that can reason over multiple steps and invoke tools autonomously. Supports Function Calling and ReAct (Chain-of-Thought) strategies, with a configurable tool list and iteration limit.
+  </Card>
+  <Card title="Workflow" icon="diagram-project">
+    A visual, node-based pipeline for composing LLM calls, knowledge retrieval, code execution, HTTP requests, and branching logic into a deterministic flow.
+  </Card>
+  <Card title="Advanced chatflow" icon="comments">
+    A conversational interface backed by a full workflow graph. Combines the multi-turn session management of a chatbot with the composability of a workflow.
+  </Card>
+</CardGroup>
+
+## Core building blocks
+
+| Building block | What it is | Where to learn more |
+|---|---|---|
+| **LLM** | A language model call — the core inference step | [Model providers](/concepts/model-providers) |
+| **Prompt** | System and user instructions passed to the LLM | [Guides: Prompt IDE](/guides/prompt-ide) |
+| **Tools** | Callable functions (web search, code execution, APIs) the LLM or workflow can invoke | [Tools](/concepts/tools) |
+| **Knowledge** | Indexed document collections retrieved with semantic or keyword search | [RAG pipeline](/concepts/rag-pipeline) |
+| **Workflow** | A directed graph of nodes that orchestrates all of the above | [Workflow](/concepts/workflow) |
+| **Plugins** | Packaged extensions for new tools, model providers, and agent strategies | [Plugins](/concepts/plugins) |
+
+## How components connect
+
+The diagram below shows the request path through a Dify application.
+
+```
+User input
+    │
+    ▼
+┌─────────────────────────────────────────────────┐
+│                  Application layer               │
+│  (Chatbot / Text Generator / Agent / Workflow)   │
+└───────────────────┬─────────────────────────────┘
+                    │
+        ┌───────────┼───────────┐
+        ▼           ▼           ▼
+  ┌──────────┐ ┌─────────┐ ┌──────────┐
+  │   LLM    │ │  Tools  │ │Knowledge │
+  │ provider │ │ engine  │ │   base   │
+  └──────────┘ └─────────┘ └──────────┘
+        │           │           │
+        └───────────┴───────────┘
+                    │
+                    ▼
+              Final response
+```
+
+1. A user submits a message or triggers an API call.
+2. The application layer routes the request through the configured graph (or single LLM call).
+3. Along the way, nodes call the **model provider** for inference, the **tool engine** for external actions, and the **knowledge base** for retrieved context.
+4. The assembled response streams back to the user.
+
+## Architecture overview
+
+Dify is deployed as a set of cooperating services.
+
+| Service | Technology | Role |
+|---|---|---|
+| `api` | Python / Flask | REST API, business logic, workflow execution |
+| `worker` | Python / Celery | Async tasks: document ingestion, dataset indexing |
+| `web` | Next.js | Browser console and end-user app UI |
+| `db` | PostgreSQL 15 | Primary relational store |
+| `redis` | Redis | Cache and Celery message broker |
+| `sandbox` | dify-sandbox | Isolated runtime for code execution nodes |
+| `nginx` | Nginx | Reverse proxy and TLS termination |
+
+The backend follows a layered architecture: **controllers → services → core domain**. Async work is queued through Celery and processed by `worker`.
+
+## Explore the concepts
+
+<CardGroup cols={2}>
+  <Card title="Workflow" icon="diagram-project" href="/concepts/workflow">
+    Node types, data flow, and how to publish a workflow as an API.
+  </Card>
+  <Card title="RAG pipeline" icon="database" href="/concepts/rag-pipeline">
+    Document ingestion, chunking, embedding, and retrieval modes.
+  </Card>
+  <Card title="Agents" icon="robot" href="/concepts/agents">
+    Function Calling and ReAct strategies, tool use, and iteration control.
+  </Card>
+  <Card title="Model providers" icon="microchip" href="/concepts/model-providers">
+    Supported providers, model types, and API key configuration.
+  </Card>
+  <Card title="Tools" icon="wrench" href="/concepts/tools">
+    Built-in tools, custom API tools, workflow-as-tool, and MCP tools.
+  </Card>
+  <Card title="Plugins" icon="puzzle-piece" href="/concepts/plugins">
+    Plugin categories, installation, and building custom plugins.
+  </Card>
+</CardGroup>

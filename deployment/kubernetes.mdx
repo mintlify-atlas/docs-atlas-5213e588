@@ -1,0 +1,186 @@
+---
+title: "Kubernetes"
+description: "Deploy Dify on Kubernetes using community-maintained Helm Charts, YAML manifests, or cloud-specific Terraform and CDK templates."
+---
+
+Dify does not publish an official Helm chart or Kubernetes manifest. The following community-maintained options are available.
+
+<Note>
+  These resources are maintained by community contributors, not by the Dify team. Review each repository's documentation and open issues before deploying to production.
+</Note>
+
+## Helm charts
+
+[Helm](https://helm.sh/) is the recommended approach for managing Kubernetes deployments. The following charts are available:
+
+<CardGroup cols={1}>
+  <Card title="Helm Chart by @LeoQuote" href="https://github.com/douban/charts/tree/master/charts/dify">
+    Maintained under the Douban charts repository. Suitable for general-purpose Kubernetes clusters.
+  </Card>
+  <Card title="Helm Chart by @BorisPolonsky" href="https://github.com/BorisPolonsky/dify-helm">
+    A standalone Helm chart with configurable values for all major Dify components.
+  </Card>
+  <Card title="Helm Chart by @magicsong" href="https://github.com/magicsong/ai-charts">
+    Part of the ai-charts collection, targeting AI workloads on Kubernetes.
+  </Card>
+</CardGroup>
+
+### Basic Helm install example
+
+The exact values differ per chart. The following shows a representative install using the `dify-helm` chart:
+
+```bash
+# Add the chart repository (check each chart's README for the correct repo URL)
+helm repo add dify https://borispolonsky.github.io/dify-helm
+helm repo update
+
+# Install with a custom values file
+helm install dify dify/dify \
+  --namespace dify \
+  --create-namespace \
+  --values values.yaml
+```
+
+A minimal `values.yaml` should at least set:
+
+```yaml
+global:
+  secretKey: "<your-random-secret-key>"
+  initPassword: "<your-admin-password>"
+
+api:
+  replicaCount: 1
+
+worker:
+  replicaCount: 1
+
+web:
+  replicaCount: 1
+```
+
+<Warning>
+  Replace `secretKey` with a strong random value before deploying. Generate one with `openssl rand -base64 42`.
+</Warning>
+
+## YAML manifests
+
+If you prefer raw Kubernetes YAML over Helm, the following community repositories provide manifest files:
+
+<CardGroup cols={1}>
+  <Card title="YAML manifests by @Winson-030" href="https://github.com/Winson-030/dify-kubernetes">
+    Kubernetes YAML files for deploying all Dify components.
+  </Card>
+  <Card title="YAML manifests by @wyy-holding" href="https://github.com/wyy-holding/dify-k8s">
+    A community-maintained set of Kubernetes deployment files.
+  </Card>
+  <Card title="YAML manifests by @Zhoneym (supports Dify v1.6.0+)" href="https://github.com/Zhoneym/DifyAI-Kubernetes">
+    Updated YAML files targeting recent Dify releases.
+  </Card>
+</CardGroup>
+
+## Cloud-specific deployments
+
+### Terraform
+
+Deploy Dify to a cloud provider in a single command using [Terraform](https://www.terraform.io/):
+
+<CardGroup cols={1}>
+  <Card title="Azure Terraform by @nikawang" href="https://github.com/nikawang/dify-azure-terraform">
+    Provisions Dify on Azure Global using Terraform.
+  </Card>
+  <Card title="Google Cloud Terraform by @sotazum" href="https://github.com/DeNA/dify-google-cloud-terraform">
+    Deploys Dify to Google Cloud Platform with Terraform.
+  </Card>
+</CardGroup>
+
+### AWS CDK
+
+<CardGroup cols={1}>
+  <Card title="AWS CDK (EKS) by @KevinZhao" href="https://github.com/aws-samples/solution-for-deploying-dify-on-aws">
+    Deploys Dify on Amazon EKS using the AWS Cloud Development Kit.
+  </Card>
+  <Card title="AWS CDK (ECS) by @tmokmss" href="https://github.com/aws-samples/dify-self-hosted-on-aws">
+    Deploys Dify on Amazon ECS using the AWS Cloud Development Kit.
+  </Card>
+</CardGroup>
+
+### AKS with Azure DevOps
+
+<CardGroup cols={1}>
+  <Card title="AKS Helm chart by @LeoZhang" href="https://github.com/Ruiruiz30/Dify-helm-chart-AKS">
+    One-click deployment to Azure Kubernetes Service via an Azure DevOps pipeline.
+  </Card>
+</CardGroup>
+
+### Alibaba Cloud
+
+- **Computing Nest**: One-click deployment through [Alibaba Cloud Computing Nest](https://computenest.console.aliyun.com/service/instance/create/default?type=user&ServiceName=Dify%E7%A4%BE%E5%8C%BA%E7%89%88).
+- **Data Management**: One-click deployment via [Alibaba Cloud Data Management](https://www.alibabacloud.com/help/en/dms/dify-in-invitational-preview/).
+
+## Configuration with Kubernetes Secrets
+
+When deploying on Kubernetes, pass sensitive environment variables using Kubernetes Secrets rather than plaintext ConfigMaps.
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: dify-secrets
+  namespace: dify
+type: Opaque
+stringData:
+  SECRET_KEY: "<your-secret-key>"
+  DB_PASSWORD: "<your-db-password>"
+  REDIS_PASSWORD: "<your-redis-password>"
+```
+
+Reference the secret in your deployment:
+
+```yaml
+envFrom:
+  - secretRef:
+      name: dify-secrets
+```
+
+For the full list of supported environment variables, see the [environment variables reference](/deployment/environment-variables).
+
+## Ingress configuration
+
+Dify's Nginx container handles reverse proxying internally in Docker Compose deployments. On Kubernetes, configure an Ingress resource (or an Ingress controller of your choice) to route external traffic to the `web` and `api` services.
+
+Key considerations:
+
+- Route `/` to the `web` service (port 3000).
+- Route `/api`, `/v1`, `/console/api`, and `/files` to the `api` service (port 5001).
+- Set the maximum request body size to at least `100m` to support file uploads.
+- For long-running SSE streaming responses, set proxy read and send timeouts to at least `3600s`.
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dify
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "100m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+spec:
+  rules:
+    - host: dify.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dify-web
+                port:
+                  number: 3000
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: dify-api
+                port:
+                  number: 5001
+```

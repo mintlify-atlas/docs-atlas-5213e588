@@ -1,0 +1,183 @@
+---
+title: "Plugins"
+description: "How the Dify plugin system works: plugin types, installation, configuration, and building custom plugins."
+---
+
+Dify's **plugin system** lets you extend the platform with new tools, model providers, agent strategies, endpoints, data sources, and triggers — all packaged as self-contained, versioned plugins. Plugins are isolated from the core runtime and declared through a manifest (`PluginDeclaration`) that Dify validates on install.
+
+## Plugin architecture
+
+The plugin runtime lives in `core/plugin/`. Plugins run as separate processes and communicate with the Dify API server through a plugin daemon. Each plugin declares its resource requirements and permissions in its manifest.
+
+```
+Dify API server
+      │
+      ▼
+ Plugin daemon (plugin manager)
+      │
+ ┌────┴─────────────────────────┐
+ │     Isolated plugin process  │
+ │  ┌──────────────────────┐    │
+ │  │  Plugin manifest     │    │
+ │  │  (PluginDeclaration) │    │
+ │  └──────────────────────┘    │
+ │  Tool / Model / Endpoint /   │
+ │  AgentStrategy / Datasource  │
+ └──────────────────────────────┘
+```
+
+## Plugin categories
+
+The `PluginCategory` enum (from `core/plugin/entities/plugin.py`) defines the following plugin types:
+
+| Category | Value | What it provides |
+|---|---|---|
+| **Tool** | `tool` | One or more callable tools for agents and workflow nodes |
+| **Model** | `model` | A model provider with LLM, embedding, rerank, TTS, or speech-to-text models |
+| **Extension** | `extension` | General-purpose extension (no tool or model) |
+| **Agent strategy** | `agent-strategy` | A custom agent reasoning strategy (e.g. a specialised ReAct variant) |
+| **Datasource** | `datasource` | An external data source accessible from workflow datasource nodes |
+| **Trigger** | `trigger` | An event trigger that can start a workflow (e.g. webhook, schedule, external event) |
+
+## Plugin manifest
+
+Every plugin ships with a `PluginDeclaration` (from `core/plugin/entities/plugin.py`):
+
+```python
+class PluginDeclaration(BaseModel):
+    version: str          # semver, e.g. "1.0.0"
+    author: str           # alphanumeric/dash/underscore, max 64 chars
+    name: str             # lowercase alphanumeric/dash/underscore, max 128 chars
+    description: I18nObject
+    icon: str
+    label: I18nObject
+    category: PluginCategory  # auto-detected from present fields
+    created_at: datetime
+    resource: PluginResourceRequirements
+    plugins: Plugins      # lists yaml files for tools, models, endpoints, etc.
+    tags: list[str]
+    verified: bool
+```
+
+The `category` field is auto-detected: if the declaration includes a `tool` field, the category is `Tool`; if it includes a `model` field, the category is `Model`; and so on.
+
+## Plugin permissions
+
+Plugins declare their required permissions in `PluginResourceRequirements.Permission`:
+
+| Permission | What it grants |
+|---|---|
+| `tool.enabled` | Can register tools |
+| `model.llm` | Can provide LLM models |
+| `model.text_embedding` | Can provide embedding models |
+| `model.rerank` | Can provide reranking models |
+| `model.tts` | Can provide TTS models |
+| `model.speech2text` | Can provide speech-to-text models |
+| `model.moderation` | Can provide moderation models |
+| `node.enabled` | Can register workflow nodes |
+| `endpoint.enabled` | Can register HTTP endpoints |
+| `storage.enabled` | Can write to persistent storage (1 MB – 1 GB, declared) |
+
+## Installation sources
+
+Plugins can be installed from four sources (`PluginInstallationSource`):
+
+<AccordionGroup>
+  <Accordion title="Marketplace">
+    The official Dify plugin marketplace. Browse and install plugins directly from the console: go to **Plugins > Marketplace**. Marketplace plugins are reviewed by the Dify team (`verified: true`).
+  </Accordion>
+  <Accordion title="GitHub">
+    Install directly from a GitHub repository and tag. Useful for community plugins not yet on the marketplace.
+
+    ```json
+    {
+      "type": "Github",
+      "value": {
+        "repo": "owner/plugin-repo",
+        "version": "v1.2.0",
+        "package": "dist/plugin.difypkg"
+      }
+    }
+    ```
+  </Accordion>
+  <Accordion title="Package file">
+    Upload a `.difypkg` file directly. Use this for private plugins or air-gapped environments.
+  </Accordion>
+  <Accordion title="Remote URL">
+    Point Dify at a remote URL that serves the plugin package.
+  </Accordion>
+</AccordionGroup>
+
+## Installing a plugin
+
+<Steps>
+  <Step title="Open the Plugin panel">
+    In the Dify console, click **Plugins** in the left sidebar.
+  </Step>
+  <Step title="Browse the marketplace">
+    Click **Marketplace** to browse available plugins. Use the search bar to find specific tools or model providers.
+  </Step>
+  <Step title="Install">
+    Click **Install** on any plugin. Dify downloads and starts the plugin process.
+  </Step>
+  <Step title="Configure credentials">
+    After installation, open the plugin's settings and enter any required API keys or credentials. These are stored encrypted at the workspace level.
+  </Step>
+  <Step title="Enable in applications">
+    The plugin's tools, models, or capabilities are now available throughout your workspace.
+  </Step>
+</Steps>
+
+## Plugin configuration and credentials
+
+Each plugin can declare typed credential fields that appear in the plugin settings UI. Credentials are:
+
+- **Encrypted at rest** using the workspace's encryption key.
+- **Scoped to the workspace** — shared by all applications in the workspace.
+- **Versioned** with the plugin — updating a plugin can add or change credential fields.
+
+Credential types are defined in `core/plugin/entities/plugin_daemon.py` (`CredentialType`).
+
+## Building a custom plugin
+
+<Steps>
+  <Step title="Scaffold the plugin">
+    Use the Dify plugin SDK to create the project structure:
+
+    ```bash
+    pip install dify-plugin
+    dify plugin init my-plugin
+    ```
+  </Step>
+  <Step title="Write the manifest">
+    Edit `manifest.yaml` to declare the plugin's name, version, author, category, and permissions.
+  </Step>
+  <Step title="Implement the plugin">
+    Depending on the category:
+
+    - **Tool plugin** — implement the tool function and define parameters in `tools/*.yaml`.
+    - **Model plugin** — implement the provider and model classes following the `__base` interfaces in `dify_graph/model_runtime/model_providers/__base/`.
+    - **Agent strategy plugin** — implement the strategy logic and declare it in `agent_strategies/*.yaml`.
+  </Step>
+  <Step title="Test locally">
+    Run the plugin locally with the Dify plugin runner:
+
+    ```bash
+    dify plugin run --debug
+    ```
+  </Step>
+  <Step title="Package and install">
+    Build the plugin package and install it in your workspace:
+
+    ```bash
+    dify plugin package .
+    # Produces my-plugin-1.0.0.difypkg
+    ```
+
+    Upload the `.difypkg` file in **Plugins > Install from file**.
+  </Step>
+</Steps>
+
+<Note>
+Plugin dependencies on other plugins are declared in `PluginDependency` records. When you install a plugin that depends on another, Dify resolves and installs the dependency automatically.
+</Note>

@@ -1,0 +1,62 @@
+---
+title: "Authentication"
+description: "How to authenticate requests to the Dify Service API"
+---
+
+## API keys
+
+Dify uses per-application API keys. Each key grants access to one application only. You can find (and regenerate) an application's API key in the application settings inside the Dify dashboard.
+
+<Warning>
+Keep your API keys secret. Do not expose them in client-side code or public repositories.
+</Warning>
+
+## Passing your API key
+
+Include the API key in the `Authorization` header of every request:
+
+```
+Authorization: Bearer {api-key}
+```
+
+### Example
+
+```bash curl
+curl https://api.dify.ai/v1/parameters \
+  -H 'Authorization: Bearer app-abc123'
+```
+
+```python Python
+import requests
+
+response = requests.get(
+    "https://api.dify.ai/v1/parameters",
+    headers={"Authorization": "Bearer app-abc123"}
+)
+print(response.json())
+```
+
+## User identification
+
+Most endpoints require a `user` field in the request body (or query string) to identify the end user on behalf of whom the request is made. This value is an opaque string you define — typically your own user ID or session ID.
+
+```json
+{
+  "query": "Hello!",
+  "user": "user-123"
+}
+```
+
+The `user` value is used for rate limiting, conversation isolation, and traceability in the Dify dashboard.
+
+## Errors
+
+If the API key is missing or invalid, the API returns:
+
+```json
+{
+  "code": "unauthorized",
+  "message": "Unauthorized",
+  "status": 401
+}
+```

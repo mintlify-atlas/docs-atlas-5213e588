@@ -1,0 +1,161 @@
+---
+title: "Self-hosting"
+description: "Deploy Dify on your own infrastructure using Docker Compose. Full control over data, configuration, and updates."
+---
+
+## System requirements
+
+Before installing Dify, make sure your machine meets the following minimum requirements:
+
+| Resource | Minimum |
+|----------|---------|
+| CPU | 2 cores |
+| RAM | 4 GiB |
+| Docker | Latest stable |
+| Docker Compose | Latest stable |
+
+## Quick start
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/langgenius/dify.git
+    ```
+  </Step>
+  <Step title="Copy the environment file">
+    ```bash
+    cd dify/docker
+    cp .env.example .env
+    ```
+  </Step>
+  <Step title="Start the stack">
+    ```bash
+    docker compose up -d
+    ```
+
+    Docker Compose pulls all required images and starts the following services: `api`, `worker`, `worker_beat`, `web`, `db_postgres`, `redis`, `sandbox`, `ssrf_proxy`, and `nginx`.
+  </Step>
+  <Step title="Complete initial setup">
+    Open [http://localhost/install](http://localhost/install) in your browser and create your admin account.
+  </Step>
+</Steps>
+
+<Note>
+  After running `docker compose up -d` for the first time, the API service waits for PostgreSQL to pass its health check before starting. This typically takes under a minute.
+</Note>
+
+## Accessing the dashboard
+
+Once the stack is running, the Dify console is available at:
+
+- **Setup wizard** (first run only): [http://localhost/install](http://localhost/install)
+- **Console** (after setup): [http://localhost](http://localhost)
+
+The Nginx reverse proxy on port 80 routes requests to the frontend (`web` service) and backend (`api` service) automatically.
+
+## Environment configuration
+
+All configuration is controlled through the `.env` file in the `docker/` directory. Key variables:
+
+### Security
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `SECRET_KEY` | (set in example) | Used to sign session cookies and encrypt sensitive database values. **Change this before deploying.** Generate one with `openssl rand -base64 42`. |
+| `INIT_PASSWORD` | (empty) | If set, the admin user is required to use this password during initial setup. Max 30 characters. |
+
+### Database
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DB_TYPE` | `postgresql` | Database backend. Supported: `postgresql`, `mysql`, `oceanbase`, `seekdb`. |
+| `DB_USERNAME` | `postgres` | Database user. |
+| `DB_PASSWORD` | `difyai123456` | Database password. Change for production. |
+| `DB_HOST` | `db_postgres` | Database hostname (Docker service name). |
+| `DB_PORT` | `5432` | Database port. |
+| `DB_DATABASE` | `dify` | Database name. |
+
+### Redis
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `REDIS_HOST` | `redis` | Redis hostname. |
+| `REDIS_PORT` | `6379` | Redis port. |
+| `REDIS_PASSWORD` | `difyai123456` | Redis password. Change for production. |
+
+### Storage
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `STORAGE_TYPE` | `opendal` | File storage backend. Use `opendal` for local filesystem, or configure S3, Azure Blob, GCS, Aliyun OSS, etc. |
+| `OPENDAL_FS_ROOT` | `storage` | Local storage root path when using the `opendal` filesystem scheme. |
+
+### URLs (required for production)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `CONSOLE_API_URL` | (same domain) | Public URL of the API backend, used for OAuth callbacks. Set when the API is on a different domain. |
+| `CONSOLE_WEB_URL` | (same domain) | Public URL of the web frontend. |
+| `SERVICE_API_URL` | (same domain) | Public URL displayed as the Service API base URL in the console. |
+| `FILES_URL` | (same domain) | Public URL prefix for file preview and download links. Required for file processing plugins. |
+
+<Warning>
+  In the default `.env.example`, `SECRET_KEY`, `DB_PASSWORD`, and `REDIS_PASSWORD` contain example values. Replace them before exposing your instance to the internet.
+</Warning>
+
+For the full list of available environment variables, see the comments in `docker/.env.example` in the repository.
+
+## Data persistence
+
+Docker Compose mounts named volumes for all stateful services:
+
+| Service | Host path | Data stored |
+|---------|-----------|-------------|
+| `api` / `worker` | `./volumes/app/storage` | User-uploaded files |
+| `db_postgres` | `./volumes/db/data` | PostgreSQL data directory |
+| `redis` | `./volumes/redis/data` | Redis RDB snapshots |
+
+All volume paths are relative to the `docker/` directory. Back up these directories before upgrading or migrating.
+
+## Updating Dify
+
+To pull the latest images and restart the stack:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Database migrations run automatically on startup when `MIGRATION_ENABLED=true` (the default).
+
+<Tip>
+  Check the [release notes](https://github.com/langgenius/dify/releases) before upgrading to review breaking changes or manual migration steps.
+</Tip>
+
+## Advanced setup
+
+### Custom configurations
+
+Edit `.env` and re-run `docker compose up -d` to apply changes. Some settings also require edits to `docker-compose.yaml` itself (e.g., port mappings, image versions, or volume mounts).
+
+### Kubernetes
+
+For high-availability production deployments, community-maintained Helm Charts are available:
+
+- [Helm Chart by @LeoQuote](https://github.com/douban/charts/tree/master/charts/dify)
+- [Helm Chart by @BorisPolonsky](https://github.com/BorisPolonsky/dify-helm)
+
+### Terraform / cloud deployments
+
+- **Azure**: [Azure Terraform by @nikawang](https://github.com/nikawang/dify-azure-terraform)
+- **Google Cloud**: [GCP Terraform by @sotazum](https://github.com/DeNA/dify-google-cloud-terraform)
+- **AWS CDK (EKS)**: [AWS CDK by @KevinZhao](https://github.com/aws-samples/solution-for-deploying-dify-on-aws)
+- **AWS CDK (ECS)**: [AWS CDK by @tmokmss](https://github.com/aws-samples/dify-self-hosted-on-aws)
+
+## Getting help
+
+If you encounter issues:
+
+- Check the [FAQ](https://docs.dify.ai/getting-started/install-self-hosted/faqs).
+- Follow API startup logs with `docker compose logs -f api`.
+- Ask in [GitHub Discussions](https://github.com/langgenius/dify/discussions) or [Discord](https://discord.gg/FngNHpbcY7).

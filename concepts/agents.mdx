@@ -1,0 +1,133 @@
+---
+title: "Agents"
+description: "How Dify agents work: Function Calling and ReAct strategies, tool use, iteration control, and configuration."
+---
+
+A Dify **agent** is an LLM that can autonomously decide which tools to call, observe the results, and continue reasoning until it can produce a final answer. Unlike a simple chatbot that makes a single LLM call per turn, an agent runs a loop — selecting tools, invoking them, incorporating their output, and repeating — up to a configurable iteration limit.
+
+## Agent entity
+
+The `AgentEntity` model (from `core/agent/entities.py`) captures the full configuration of an agent:
+
+```python
+class AgentEntity(BaseModel):
+    provider: str          # model provider, e.g. "openai"
+    model: str             # model name, e.g. "gpt-4o"
+    strategy: Strategy     # "function-calling" or "chain-of-thought"
+    prompt: AgentPromptEntity | None
+    tools: list[AgentToolEntity] | None
+    max_iteration: int = 10
+```
+
+Each tool in the `tools` list is described by `AgentToolEntity`:
+
+```python
+class AgentToolEntity(BaseModel):
+    provider_type: ToolProviderType
+    provider_id: str
+    tool_name: str
+    tool_parameters: dict[str, Any]
+    plugin_unique_identifier: str | None
+    credential_id: str | None
+```
+
+## Agent strategies
+
+Dify provides two built-in strategies. You select the strategy when creating or configuring the agent application.
+
+### Function Calling (`FunctionCallAgentRunner`)
+
+Implemented in `core/agent/fc_agent_runner.py`.
+
+The model is given the user query along with a list of available tools formatted as JSON schemas (`PromptMessageTool`). The model decides whether to call a tool by returning a structured tool-call object. Dify executes the tool, appends the result as a `ToolPromptMessage`, and loops until the model stops requesting tool calls.
+
+```
+User query
+    │
+    ▼
+[LLM] ──tool_call──► [Tool execution] ──observation──► [LLM]
+    │ (repeat until no tool_call)
+    ▼
+Final answer
+```
+
+Function Calling requires a model that natively supports tool/function calling (e.g. GPT-4o, Claude 3.5, Gemini 1.5).
+
+### ReAct / Chain-of-Thought (`CotAgentRunner`)
+
+Implemented in `core/agent/cot_agent_runner.py` with chat and completion variants.
+
+The model is prompted with a ReAct-style instruction and produces a text scratchpad containing `Thought`, `Action`, and `Action Input` fields. Dify parses the action using `CotAgentOutputParser`, executes the tool, and appends the `Observation` before the next iteration.
+
+```
+[LLM produces]:
+  Thought: I need to search for the population of France.
+  Action: web_search
+  Action Input: {"query": "population of France 2024"}
+
+[Dify executes web_search → appends Observation]
+
+[LLM produces]:
+  Thought: I have the answer now.
+  Final Answer: France has approximately 68 million people.
+```
+
+The runner stops on `"final"` and `"answer"` in the action name, or when `max_iteration` is reached (see `AgentScratchpadUnit.is_final()`).
+
+ReAct works with any LLM, including models without native tool-calling support.
+
+## Multi-step reasoning example
+
+<Steps>
+  <Step title="User submits query">
+    The user asks: *"What is the market cap of Nvidia divided by the GDP of Portugal?"*
+  </Step>
+  <Step title="Iteration 1 — fetch Nvidia market cap">
+    The agent selects the `web_search` tool and queries for Nvidia's current market cap. Dify executes the search and returns the observation.
+  </Step>
+  <Step title="Iteration 2 — fetch Portugal GDP">
+    The agent selects `web_search` again with a different query. Dify executes and returns the observation.
+  </Step>
+  <Step title="Iteration 3 — compute the ratio">
+    The agent selects the `calculator` or `code` tool to compute the ratio. Dify executes and returns the result.
+  </Step>
+  <Step title="Final answer">
+    The agent has enough information and generates a final answer without calling any more tools.
+  </Step>
+</Steps>
+
+## Agent configuration
+
+### Model selection
+
+Choose a model from any configured provider. For Function Calling, the model must support tool use. For ReAct, any chat or completion model works.
+
+### Tools
+
+Add tools from the **Tools** panel. Each tool can have its parameters pre-configured (fixed values) or left open for the model to supply at runtime.
+
+### Max iterations
+
+The `max_iteration` field (default 10, capped at 99 in `fc_agent_runner.py`) limits how many tool-call cycles the agent will run before returning whatever answer it has. This prevents runaway loops.
+
+<Warning>
+Setting `max_iteration` very high increases the risk of spending excessive tokens on a single request. Start with the default of 10 and adjust based on your use case.
+</Warning>
+
+### Output format
+
+Configure whether the agent returns plain text or structured JSON. When JSON output is enabled, the model is instructed to return a JSON object matching a configurable schema.
+
+### Memory
+
+Agents support a configurable memory window (`MemoryConfig`) that controls how many previous turns of conversation history are included in each prompt. This is set via the `memory` field on `AgentNodeData`.
+
+## Agent node in workflows
+
+You can embed an agent as a node inside a workflow using the **agent** node type. The node is configured with:
+
+- `agent_strategy_provider_name` — the plugin or built-in providing the strategy
+- `agent_strategy_name` — the specific strategy within that provider
+- `agent_parameters` — typed inputs that can be wired to upstream workflow variables
+
+This lets you combine deterministic workflow logic with autonomous agent reasoning in the same graph.

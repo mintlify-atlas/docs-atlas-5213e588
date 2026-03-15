@@ -1,0 +1,195 @@
+---
+title: "Tools and plugins"
+description: "Built-in tools, custom API tools, workflow-as-tool, and the plugin marketplace for Dify applications."
+---
+
+Dify provides two ways to extend application capabilities with external actions: **tools** (callable functions that LLMs and workflow nodes can invoke) and **plugins** (packaged tool bundles distributed through the Dify marketplace).
+
+## Tool categories
+
+Tools are grouped into four categories.
+
+<CardGroup cols={2}>
+  <Card title="Built-in tools" icon="box">
+    Tools that ship with Dify. No additional installation needed — only credentials for third-party services are required.
+  </Card>
+  <Card title="API tools" icon="code">
+    Custom tools you define using an OpenAPI (Swagger) specification. Any HTTP API can become a tool.
+  </Card>
+  <Card title="Workflow-as-tool" icon="diagram-project">
+    Publish a Dify workflow as a reusable tool that other apps or agent nodes can call.
+  </Card>
+  <Card title="Plugin tools" icon="puzzle-piece">
+    Tools distributed through the Dify plugin marketplace or installed from a package file.
+  </Card>
+</CardGroup>
+
+## Built-in tools
+
+The following tools ship with Dify and are available without any plugin installation. Tools that require third-party credentials must be authorised before use.
+
+### Search tools
+
+| Tool | Requires credentials | Description |
+|---|---|---|
+| **Google Search** | Yes — Google Custom Search API key and engine ID | Web search via Google Custom Search |
+| **DuckDuckGo** | No | Privacy-preserving web search, no API key required |
+| **Bing Search** | Yes — Bing Search API key | Web search via Microsoft Bing |
+| **Wikipedia** | No | Article search and lookup against Wikipedia |
+| **WolframAlpha** | Yes — WolframAlpha API key | Computational knowledge and mathematical queries |
+
+### Content and media tools
+
+| Tool | Requires credentials | Description |
+|---|---|---|
+| **WebScraper** | No | Fetches and extracts text content from a URL. Defined in `core/tools/builtin_tool/providers/webscraper/`. |
+| **DALL·E** | Uses OpenAI credentials | Image generation via OpenAI DALL·E |
+| **Stable Diffusion** | Requires a running Stable Diffusion WebUI endpoint | Image generation via a local or hosted Stable Diffusion server |
+
+### Productivity and utility tools
+
+| Tool | Requires credentials | Description |
+|---|---|---|
+| **Code Interpreter** | No (sandboxed) | Executes Python code in an isolated sandbox and returns the result. Defined in `core/tools/builtin_tool/providers/code/`. |
+| **Audio** | No | Text-to-speech and speech-to-text using the workspace's configured speech models. Defined in `core/tools/builtin_tool/providers/audio/`. |
+| **CurrentTime** | No | Returns the current date and time. Defined in `core/tools/builtin_tool/providers/time/`. |
+
+<Note>
+  The Code Interpreter tool runs inside `dify-sandbox`, a separate containerised service. Ensure the sandbox service is running before enabling this tool in production.
+</Note>
+
+## Tool authorisation
+
+For tools that require third-party credentials, you must authorise them before they appear as usable in your apps.
+
+<Steps>
+  <Step title="Open Tools">
+    In the Dify sidebar, click **Tools**.
+  </Step>
+  <Step title="Find the tool">
+    Locate the tool in the built-in list. Tools requiring authorisation show an **Unauthorised** badge.
+  </Step>
+  <Step title="Enter credentials">
+    Click the tool, then click **Authorise**. Enter the required API key or configuration values and save.
+  </Step>
+  <Step title="Use in applications">
+    Once authorised, the tool appears in the tool selector inside any agent or workflow app.
+  </Step>
+</Steps>
+
+<Tip>
+  Tool credentials are stored encrypted and shared across your workspace. Every member of the workspace can use an authorised tool without re-entering credentials.
+</Tip>
+
+## Creating a custom API tool
+
+You can turn any HTTP API into a Dify tool by providing an OpenAPI specification.
+
+<Steps>
+  <Step title="Open Tools → Create custom tool">
+    In the **Tools** section, click **Create custom tool** in the top-right corner.
+  </Step>
+  <Step title="Provide the OpenAPI specification">
+    Paste your OpenAPI JSON or YAML directly, or enter a URL to a hosted spec. Dify parses the spec and generates a tool definition for each operation.
+
+    ```yaml
+    openapi: 3.0.0
+    info:
+      title: Weather API
+      version: 1.0.0
+    servers:
+      - url: https://api.weather.example.com
+    paths:
+      /current:
+        get:
+          operationId: getCurrentWeather
+          summary: Get current weather
+          parameters:
+            - name: city
+              in: query
+              required: true
+              schema:
+                type: string
+    ```
+  </Step>
+  <Step title="Configure authentication">
+    Select the authentication method the API requires: **No auth**, **API key** (header or query param), or **OAuth 2.0**. Enter the credentials.
+  </Step>
+  <Step title="Test an operation">
+    Use the **Test** panel to send a real request and confirm the tool returns the expected response.
+  </Step>
+  <Step title="Save and use">
+    Click **Save**. The tool is now available in agent and workflow apps.
+  </Step>
+</Steps>
+
+<Warning>
+  Dify uses the `core.helper.ssrf_proxy` module for all outbound tool HTTP requests. If you are self-hosting, ensure outbound HTTP access is allowed from the API container to the target APIs.
+</Warning>
+
+## Workflow-as-tool
+
+You can publish any workflow or advanced chatflow as a tool so that agents and other workflows can call it.
+
+<Steps>
+  <Step title="Open the workflow">
+    Navigate to the workflow you want to expose as a tool.
+  </Step>
+  <Step title="Publish as tool">
+    Click the **...** menu in the top-right of the workflow editor and select **Publish as tool**.
+  </Step>
+  <Step title="Configure the tool description">
+    Provide a name and a clear description. The description is what the LLM reads when deciding whether to invoke the tool — make it precise and concise.
+  </Step>
+  <Step title="Map input variables">
+    Define which workflow input variables are exposed as tool parameters. Variables of type `file` and `file-list` are excluded from MCP-compatible parameter schemas.
+  </Step>
+  <Step title="Use in an agent">
+    The workflow tool appears alongside built-in and API tools in the agent's tool list. Select it to enable it.
+  </Step>
+</Steps>
+
+## Plugin tools from the marketplace
+
+Plugins package one or more tools (and optionally model providers) into a distributable bundle.
+
+<Steps>
+  <Step title="Open the plugin marketplace">
+    In the Dify sidebar, click **Plugins**.
+  </Step>
+  <Step title="Browse or search">
+    Browse categories or search by name. Each plugin card shows the tools it provides, the author, and the required credentials.
+  </Step>
+  <Step title="Install a plugin">
+    Click **Install**. Dify downloads and registers the plugin in your workspace.
+  </Step>
+  <Step title="Authorise plugin tools">
+    If the plugin requires credentials, click the plugin name after installation and enter the API keys.
+  </Step>
+  <Step title="Use in applications">
+    Plugin-provided tools appear in the same tool selector as built-in tools.
+  </Step>
+</Steps>
+
+You can also install a plugin from a local package file by clicking **Install from package** and uploading the `.difypkg` file.
+
+## Using tools in applications
+
+### In an agent
+
+Open the agent's **Orchestrate** view. In the **Tools** section, click **Add tool** and select from built-in, API, workflow, or plugin tools. The agent LLM decides autonomously when to call each tool during reasoning.
+
+### In a workflow
+
+Add a **Tool** node to the canvas. Select the tool and map its input parameters to upstream variables. The tool's output is returned as a node output variable that you can pass to subsequent nodes.
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Model providers" icon="microchip" href="/integrations/model-providers">
+    Configure the LLMs that power your agents and workflows.
+  </Card>
+  <Card title="MCP" icon="plug" href="/integrations/mcp">
+    Connect external MCP servers as tool sources.
+  </Card>
+</CardGroup>

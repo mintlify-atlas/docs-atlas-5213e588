@@ -1,0 +1,169 @@
+---
+title: "Docker Compose"
+description: "Deploy Dify on your own server using Docker Compose. Covers system requirements, services, volumes, and day-to-day operations."
+---
+
+## System requirements
+
+Before deploying Dify, make sure your server meets the minimum requirements:
+
+| Resource | Minimum |
+|----------|---------|
+| CPU | 2 cores |
+| RAM | 4 GiB |
+| Docker | Latest stable |
+| Docker Compose | Latest stable |
+
+## Quick start
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/langgenius/dify.git
+    ```
+  </Step>
+  <Step title="Navigate to the docker directory">
+    ```bash
+    cd dify/docker
+    ```
+  </Step>
+  <Step title="Copy the environment file">
+    ```bash
+    cp .env.example .env
+    ```
+
+    Edit `.env` and at minimum change `SECRET_KEY`, `DB_PASSWORD`, and `REDIS_PASSWORD` before exposing the instance to the internet.
+  </Step>
+  <Step title="Start the stack">
+    ```bash
+    docker compose up -d
+    ```
+  </Step>
+  <Step title="Complete initial setup">
+    Open [http://localhost/install](http://localhost/install) in your browser and create your admin account.
+  </Step>
+</Steps>
+
+<Warning>
+  The default `.env.example` contains placeholder credentials for `SECRET_KEY`, `DB_PASSWORD`, and `REDIS_PASSWORD`. Replace these before deploying to a network-accessible environment.
+</Warning>
+
+## Services overview
+
+Docker Compose starts the following services:
+
+| Service | Image | Description |
+|---------|-------|-------------|
+| `api` | `langgenius/dify-api:1.13.0` | Flask-based REST API server. Handles all console and service API requests. |
+| `worker` | `langgenius/dify-api:1.13.0` | Celery worker. Processes background queues: dataset indexing, workflow execution, mail, and more. |
+| `worker_beat` | `langgenius/dify-api:1.13.0` | Celery beat scheduler. Dispatches periodic and scheduled tasks. |
+| `web` | `langgenius/dify-web:1.13.0` | Next.js frontend. Serves the Dify console and app UI. |
+| `db_postgres` | `postgres:15-alpine` | PostgreSQL 15 metadata database. |
+| `redis` | `redis:6-alpine` | Redis for caching, pub/sub, and Celery broker. |
+| `sandbox` | `langgenius/dify-sandbox:0.2.12` | Secure sandboxed code execution environment. |
+| `plugin_daemon` | `langgenius/dify-plugin-daemon:0.5.3-local` | Manages plugin lifecycle and execution. |
+| `ssrf_proxy` | `ubuntu/squid:latest` | Squid proxy to protect against SSRF attacks from workflow HTTP request nodes. |
+| `nginx` | `nginx:latest` | Reverse proxy. Routes traffic to `api` and `web`, terminates TLS. |
+| `init_permissions` | `busybox:latest` | One-time init container. Sets ownership on the storage volume. |
+
+### Vector database (optional, profile-based)
+
+The default profile starts Weaviate as the vector store. Change the `VECTOR_STORE` variable in `.env` to activate a different profile. Supported stores include: `weaviate`, `qdrant`, `milvus`, `pgvector`, `pgvecto-rs`, `chroma`, `opensearch`, `elasticsearch`, `oceanbase`, `tidb`, `myscale`, and more.
+
+## Port mappings
+
+| Host port | Container | Service |
+|-----------|-----------|---------|
+| `80` | `80` | Nginx (HTTP) |
+| `443` | `443` | Nginx (HTTPS, when enabled) |
+| `5003` | `5003` | Plugin daemon debug port |
+
+All other services communicate over Docker's internal network and are not exposed to the host by default.
+
+To change the exposed Nginx ports, set `EXPOSE_NGINX_PORT` and `EXPOSE_NGINX_SSL_PORT` in `.env`.
+
+## Volume mounts and data persistence
+
+All persistent data is stored under the `docker/volumes/` directory:
+
+| Volume path | Service | Contents |
+|-------------|---------|----------|
+| `./volumes/app/storage` | `api`, `worker` | User-uploaded files and app assets |
+| `./volumes/db/data` | `db_postgres` | PostgreSQL data directory |
+| `./volumes/redis/data` | `redis` | Redis RDB snapshots |
+| `./volumes/sandbox/dependencies` | `sandbox` | Cached Python/Node dependencies for code execution |
+| `./volumes/plugin_daemon` | `plugin_daemon` | Installed plugins and plugin packages |
+| `./volumes/weaviate` | `weaviate` | Weaviate vector store data |
+| `./volumes/certbot` | `nginx`, `certbot` | Let's Encrypt certificate files |
+
+<Tip>
+  Back up the entire `docker/volumes/` directory before upgrading or migrating to a new server.
+</Tip>
+
+## Starting and stopping
+
+```bash
+# Start all services in the background
+docker compose up -d
+
+# Stop all services (preserves volumes)
+docker compose down
+
+# Stop and remove volumes (destructive — deletes all data)
+docker compose down -v
+```
+
+## Updating Dify
+
+Pull the latest images and restart the stack:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Database migrations run automatically on startup when `MIGRATION_ENABLED=true` (the default).
+
+<Tip>
+  Review the [release notes](https://github.com/langgenius/dify/releases) before upgrading to check for breaking changes or manual migration steps.
+</Tip>
+
+## Viewing logs
+
+```bash
+# Follow logs from all services
+docker compose logs -f
+
+# Follow logs from a specific service
+docker compose logs -f api
+docker compose logs -f worker
+docker compose logs -f nginx
+```
+
+## Health check
+
+After starting the stack, verify the installation is running correctly:
+
+1. Open [http://localhost/install](http://localhost/install) to complete first-run setup.
+2. After setup, the main console is at [http://localhost](http://localhost).
+
+The `api` service waits for PostgreSQL to pass its health check before starting. The database health check polls every second with up to 60 retries, so initial startup typically takes under a minute.
+
+## Nginx configuration
+
+The Nginx reverse proxy is configured through environment variables in `.env`. Key settings:
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `NGINX_HTTPS_ENABLED` | `false` | Set to `true` to enable HTTPS. Add your certificates to `./nginx/ssl/`. |
+| `NGINX_PORT` | `80` | Internal HTTP port. |
+| `NGINX_SSL_PORT` | `443` | Internal HTTPS port. |
+| `NGINX_SSL_CERT_FILENAME` | `dify.crt` | SSL certificate filename in `./nginx/ssl/`. |
+| `NGINX_SSL_CERT_KEY_FILENAME` | `dify.key` | SSL private key filename. |
+| `NGINX_SSL_PROTOCOLS` | `TLSv1.2 TLSv1.3` | Accepted TLS protocol versions. |
+| `NGINX_CLIENT_MAX_BODY_SIZE` | `100M` | Maximum upload size Nginx will accept. |
+| `NGINX_PROXY_READ_TIMEOUT` | `3600s` | Upstream read timeout. Increase if you use long-running streaming responses. |
+| `NGINX_PROXY_SEND_TIMEOUT` | `3600s` | Upstream send timeout. |
+| `NGINX_WORKER_PROCESSES` | `auto` | Number of Nginx worker processes. |
+
+Nginx config templates are in `docker/nginx/`. Do not edit them directly; use the `.env` variables instead.

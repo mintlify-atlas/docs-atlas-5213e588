@@ -1,0 +1,230 @@
+---
+title: "Observability"
+description: "Trace LLM calls, tool invocations, and workflow runs to Langfuse, LangSmith, Opik, Arize Phoenix, and other providers."
+---
+
+Observability gives you a record of everything that happened during an LLM application run: what prompts were sent, which tools were called, how many tokens were consumed, and how long each step took. Dify sends trace data to external observability platforms so you can debug, audit, and improve your applications without modifying application code.
+
+## Supported tracing providers
+
+The `TracingProviderEnum` in `core/ops/entities/config_entity.py` defines the supported providers:
+
+| Provider | `provider` value | Notes |
+|---|---|---|
+| Langfuse | `langfuse` | Open-source LLM observability platform |
+| LangSmith | `langsmith` | LangChain's hosted tracing platform |
+| Opik (Comet ML) | `opik` | Open-source LLM evaluation and tracing |
+| Weights & Biases Weave | `weave` | W&B's LLM tracing and evaluation product |
+| Arize (cloud) | `arize` | Arize AI cloud observability platform |
+| Arize Phoenix | `phoenix` | Open-source version of Arize observability |
+| MLflow | `mlflow` | Open-source ML lifecycle and experiment tracking |
+| Databricks (managed MLflow) | `databricks` | MLflow hosted on Databricks |
+| Alibaba Cloud (ARMS) | `aliyun` | Alibaba Cloud Application Real-Time Monitoring Service |
+| Tencent APM | `tencent` | Tencent Cloud Application Performance Management |
+
+## What is traced
+
+Dify traces the following event types, defined as `TraceTaskName` values in `core/ops/entities/trace_entity.py`:
+
+| Event | What it captures |
+|---|---|
+| `message` | Full message round-trip: prompt, answer, token counts, latency, model provider and ID, conversation mode |
+| `workflow` | Workflow run: inputs, outputs, elapsed time, status, version, total tokens |
+| `tool` | Tool call: tool name, inputs, outputs, time cost, error (if any) |
+| `dataset_retrieval` | Knowledge retrieval: query, retrieved documents |
+| `moderation` | Moderation check: flagged status, action taken, preset response |
+| `suggested_question` | Suggested question generation: model used, tokens consumed |
+| `generate_conversation_name` | Conversation auto-naming: inputs, generated name |
+
+### Message trace data
+
+For every message, Dify captures:
+
+- Prompt and answer content
+- Token counts: `message_tokens`, `answer_tokens`, `total_tokens`
+- Provider response latency (`provider_response_latency`)
+- Time to first token (`gen_ai_server_time_to_first_token`) and time to generate (`llm_streaming_time_to_generate`) for streaming requests
+- Model provider and model ID
+- Conversation mode, source, and user identifiers
+- Any attached file URLs
+
+## Enabling tracing for an app
+
+<Steps>
+  <Step title="Open the app's monitoring settings">
+    In Dify, open the app. In the top-right menu, click **Monitoring**.
+  </Step>
+  <Step title="Select a tracing provider">
+    Choose the provider you want to use from the drop-down list.
+  </Step>
+  <Step title="Enter provider credentials">
+    Fill in the required credentials (API keys, project name, endpoint). See the provider-specific sections below for the exact fields.
+  </Step>
+  <Step title="Save and enable">
+    Click **Save**. Toggle the **Enable tracing** switch to `On`. Dify validates the credentials before activating tracing.
+  </Step>
+</Steps>
+
+<Note>
+  Tracing is per-app. Each app stores its own `tracing_provider` and `enabled` flag. You can run different apps on different tracing providers within the same workspace.
+</Note>
+
+<Warning>
+  Tracing credentials (API keys) are encrypted at rest using the same per-tenant key used for model provider credentials. They are never returned in plain text by the API.
+</Warning>
+
+## Provider configuration reference
+
+<AccordionGroup>
+  <Accordion title="Langfuse">
+    Langfuse is an open-source LLM observability platform. It can be used as a managed cloud service or self-hosted.
+
+    | Field | Description |
+    |---|---|
+    | `public_key` | Langfuse public key (starts with `pk-lf-`) |
+    | `secret_key` | Langfuse secret key (starts with `sk-lf-`) |
+    | `host` | API endpoint. Default: `https://api.langfuse.com`. Change this for self-hosted deployments. |
+
+    **What Langfuse receives:** Dify sends each trace as a Langfuse `Trace` with nested `Generation` spans for LLM calls and `Span` spans for tools and retrieval steps. Token counts and latency appear in each generation.
+  </Accordion>
+
+  <Accordion title="LangSmith">
+    LangSmith is LangChain's hosted tracing and evaluation platform.
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | LangSmith API key |
+    | `project` | LangSmith project name |
+    | `endpoint` | API endpoint. Default: `https://api.smith.langchain.com`. Must be HTTPS. |
+
+    **What LangSmith receives:** Runs are created with the LangSmith `RunTree` API. LLM calls appear as `llm` run types; tool calls appear as `tool` run types.
+  </Accordion>
+
+  <Accordion title="Opik (Comet ML)">
+    Opik is an open-source LLM evaluation and tracing tool from Comet ML.
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | Opik API key (not required for local deployments) |
+    | `project` | Project name. Default: `Default Project` |
+    | `workspace` | Workspace name (optional) |
+    | `url` | API URL. Default: `https://www.comet.com/opik/api/`. Must end in `/api/`. |
+  </Accordion>
+
+  <Accordion title="Weights & Biases Weave">
+    Weave is W&B's product for LLM tracing and evaluation.
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | W&B API key |
+    | `project` | W&B project name |
+    | `entity` | W&B entity (team or username, optional) |
+    | `endpoint` | Trace endpoint. Default: `https://trace.wandb.ai`. Must be HTTPS. |
+    | `host` | W&B host for self-hosted deployments (optional) |
+  </Accordion>
+
+  <Accordion title="Arize (cloud)">
+    Arize AI is a machine learning observability platform.
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | Arize API key |
+    | `space_id` | Arize space ID |
+    | `project` | Project name. Default: `default` |
+    | `endpoint` | OTLP endpoint. Default: `https://otlp.arize.com` |
+  </Accordion>
+
+  <Accordion title="Arize Phoenix (self-hosted)">
+    Arize Phoenix is the open-source, self-hosted version of the Arize observability platform.
+
+    | Field | Description |
+    |---|---|
+    | `api_key` | Phoenix API key (optional for local deployments) |
+    | `project` | Project name. Default: `default` |
+    | `endpoint` | Phoenix server URL. Default: `https://app.phoenix.arize.com` |
+  </Accordion>
+
+  <Accordion title="MLflow">
+    MLflow is an open-source platform for the full machine learning lifecycle.
+
+    | Field | Description |
+    |---|---|
+    | `tracking_uri` | MLflow tracking server URL. Default: `http://localhost:5000`. Cannot start with `databricks` — use the Databricks provider instead. |
+    | `experiment_id` | MLflow experiment ID. Default: `0` (the default experiment) |
+    | `username` | Basic auth username (optional) |
+    | `password` | Basic auth password (optional) |
+  </Accordion>
+
+  <Accordion title="Databricks (managed MLflow)">
+    Use this provider to send traces to a Databricks-managed MLflow instance.
+
+    | Field | Description |
+    |---|---|
+    | `host` | Databricks workspace URL (e.g. `https://adb-xxxx.azuredatabricks.net`) |
+    | `experiment_id` | MLflow experiment ID |
+    | `client_id` | OAuth client ID (for service principal auth, optional) |
+    | `client_secret` | OAuth client secret (optional) |
+    | `personal_access_token` | Databricks personal access token (alternative to OAuth) |
+  </Accordion>
+
+  <Accordion title="Alibaba Cloud ARMS">
+    Alibaba Cloud Application Real-Time Monitoring Service (ARMS).
+
+    | Field | Description |
+    |---|---|
+    | `license_key` | ARMS license key |
+    | `endpoint` | ARMS ingest endpoint. Must be a valid URL with a path component. |
+    | `app_name` | Application name for grouping traces. Default: `dify_app` |
+  </Accordion>
+
+  <Accordion title="Tencent Cloud APM">
+    Tencent Cloud Application Performance Management.
+
+    | Field | Description |
+    |---|---|
+    | `token` | Tencent APM token |
+    | `endpoint` | APM ingest endpoint |
+    | `service_name` | Service name for grouping traces. Default: `dify_app` |
+  </Accordion>
+</AccordionGroup>
+
+## How trace dispatch works
+
+Dify batches trace tasks to avoid blocking the request path:
+
+1. When a traceable event occurs (message received, tool called, workflow step completed), a `TraceTask` object is added to an in-memory `trace_manager_queue`.
+2. A background `threading.Timer` fires every `TRACE_QUEUE_MANAGER_INTERVAL` seconds (default: 5) and drains up to `TRACE_QUEUE_MANAGER_BATCH_SIZE` tasks (default: 100) from the queue.
+3. Each batch is serialised to a JSON file in object storage under `ops_trace/<app_id>/<file_id>.json` and a Celery task (`process_trace_tasks`) is dispatched to process it.
+4. The Celery worker deserialises the trace data and sends it to the configured provider.
+
+You can tune the interval and batch size with environment variables:
+
+```bash
+TRACE_QUEUE_MANAGER_INTERVAL=5    # seconds between queue drains
+TRACE_QUEUE_MANAGER_BATCH_SIZE=100 # tasks per drain cycle
+```
+
+## Using traces to improve prompts
+
+Most tracing providers offer a feedback or annotation feature that lets you label individual traces as correct or incorrect. Use this workflow:
+
+1. **Enable tracing** on your app and run it for a period to collect a representative sample.
+2. **Review traces** in the provider's UI. Filter for low-score or error traces.
+3. **Identify prompt issues** — look for cases where the model hallucinated, misunderstood the intent, or failed to use a tool correctly.
+4. **Edit the prompt** in Dify's Prompt IDE and re-run the same inputs using the playground.
+5. **Compare** the new trace against the original to confirm the fix.
+
+<Tip>
+  Langfuse's **Dataset** feature and LangSmith's **Datasets and testing** feature both support creating evaluation datasets directly from production traces, which you can then run against updated prompts automatically.
+</Tip>
+
+## Related
+
+<CardGroup cols={2}>
+  <Card title="Model providers" icon="microchip" href="/integrations/model-providers">
+    Configure the LLMs whose calls you want to trace.
+  </Card>
+  <Card title="Guides: LLMOps monitoring" icon="chart-line" href="/guides/llmops-monitoring">
+    End-to-end walkthrough of setting up monitoring for a production app.
+  </Card>
+</CardGroup>
