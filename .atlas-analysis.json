@@ -1,0 +1,144 @@
+{
+  "projectType": "saas",
+  "projectName": "Dify",
+  "projectDescription": "An open-source, production-ready platform for building and deploying LLM-powered applications with visual workflow orchestration, RAG pipelines, agent capabilities, and a full-featured REST API.",
+  "theme": "maple",
+  "primaryColor": "#0440d4",
+  "lightColor": "#5da0f3",
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "getting-started/cloud",
+              "getting-started/self-hosting"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/overview",
+              "concepts/workflow",
+              "concepts/rag-pipeline",
+              "concepts/agents",
+              "concepts/model-providers",
+              "concepts/tools",
+              "concepts/plugins"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/building-workflows",
+              "guides/creating-chatbots",
+              "guides/knowledge-base",
+              "guides/agent-setup",
+              "guides/prompt-ide",
+              "guides/llmops-monitoring"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/docker-compose",
+              "deployment/kubernetes",
+              "deployment/environment-variables",
+              "deployment/scaling"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/model-providers",
+              "integrations/tools-and-plugins",
+              "integrations/mcp",
+              "integrations/observability"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/introduction",
+              "api-reference/authentication",
+              "api-reference/errors"
+            ]
+          },
+          {
+            "group": "Chat",
+            "pages": [
+              "api-reference/chat/send-message",
+              "api-reference/chat/get-conversations",
+              "api-reference/chat/get-messages"
+            ]
+          },
+          {
+            "group": "Completion",
+            "pages": [
+              "api-reference/completion/create-completion"
+            ]
+          },
+          {
+            "group": "Workflows",
+            "pages": [
+              "api-reference/workflows/run-workflow",
+              "api-reference/workflows/get-workflow-run",
+              "api-reference/workflows/list-workflow-logs"
+            ]
+          },
+          {
+            "group": "Knowledge Base",
+            "pages": [
+              "api-reference/knowledge/create-dataset",
+              "api-reference/knowledge/upload-document",
+              "api-reference/knowledge/query-dataset"
+            ]
+          },
+          {
+            "group": "Audio",
+            "pages": [
+              "api-reference/audio/speech-to-text",
+              "api-reference/audio/text-to-speech"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Visual workflow builder for composing multi-step LLM pipelines",
+    "RAG pipeline with document ingestion, chunking, embedding, and retrieval",
+    "Agent framework supporting Function Calling and ReAct with 50+ built-in tools",
+    "Comprehensive model provider support (OpenAI, Anthropic, Mistral, Llama, and more)",
+    "Prompt IDE for iterating and comparing model outputs",
+    "Backend-as-a-Service REST API for all platform capabilities",
+    "LLMOps observability: logging, tracing, annotation, and performance monitoring",
+    "Plugin system for extending tools, models, and agent behaviors",
+    "MCP (Model Context Protocol) support for external tool integrations",
+    "Self-hosted deployment via Docker Compose or Kubernetes"
+  ],
+  "publicApiSurface": [
+    "POST /v1/chat-messages — Send a chat message to a chat app",
+    "POST /v1/completion-messages — Send a completion request to a text-generation app",
+    "POST /v1/workflows/run — Execute a workflow app",
+    "GET /v1/workflows/run/:workflow_run_id — Get workflow run status",
+    "GET /v1/conversations — List conversations",
+    "GET /v1/messages — List messages in a conversation",
+    "POST /v1/datasets — Create a knowledge base (dataset)",
+    "POST /v1/datasets/:dataset_id/document/create_by_file — Upload a document",
+    "GET /v1/datasets/:dataset_id/retrieve — Query a knowledge base",
+    "POST /v1/audio-to-text — Transcribe audio to text",
+    "POST /v1/text-to-audio — Convert text to speech",
+    "GET /v1/workflows/run/:workflow_run_id/logs — List workflow logs"
+  ]
+}
